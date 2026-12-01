@@ -331,6 +331,10 @@ commands:
     description: May death rain upon them.
     usage: /<command> [player]
     aliases: [enuke]
+  offlineplayers:
+    description: Lists previously connected players who are offline.
+    usage: /<command> [page]
+    aliases: [eofflineplayers]
   tpoffline:
     description: Teleport to a player's last known logout location
     usage: /<command> <player>
@@ -1094,6 +1098,8 @@ permissions:
     description: Allows the bearer to use the specified command without cost
   essentials.nuke:
     description: Allows access to the /nuke command
+  essentials.offlineplayers:
+    description: Allows access to the /offlineplayers command
   essentials.oversizedstacks:
     description: Allows the bearer to spawn oversized stacks
   essentials.pay:
