@@ -21,7 +21,11 @@ public class Commandofflineplayers extends EssentialsCommand {
     static final int PAGE_SIZE = 10;
     static final long CACHE_DURATION = TimeUnit.SECONDS.toNanos(30);
 
-    private volatile CachedPlayers cache;
+    private final PlayerCache cache = new PlayerCache();
+
+    public void invalidateCache() {
+        cache.invalidate();
+    }
 
     private final AtomicBoolean loading = new AtomicBoolean(false);
 
@@ -38,9 +42,9 @@ public class Commandofflineplayers extends EssentialsCommand {
             return;
         }
 
-        final CachedPlayers currentCache = cache;
+        final CachedPlayers currentCache = cache.getFresh(System.nanoTime());
 
-        if (currentCache != null && currentCache.isFresh(System.nanoTime())) {
+        if (currentCache != null) {
             showCachedPage(server, sender, currentCache.players, page);
             return;
         }
@@ -51,6 +55,7 @@ public class Commandofflineplayers extends EssentialsCommand {
         }
 
         try {
+            final long generation = cache.getGeneration();
             final Set<UUID> onlinePlayers = getOnlinePlayerUUIDs(server);
             sender.sendTl("offlinePlayersLoading");
 
@@ -61,8 +66,17 @@ public class Commandofflineplayers extends EssentialsCommand {
 
                     ess.scheduleSyncDelayedTask(() -> {
                         try {
-                            cache = new CachedPlayers(players, System.nanoTime());
-                            showCachedPage(server, sender, cache.players, page);
+                            final CachedPlayers refreshed =
+                                    new CachedPlayers(players, System.nanoTime());
+
+                            if (!cache.publish(generation, refreshed)) {
+                                if (canReceiveResults(sender)) {
+                                    sender.sendTl("offlinePlayersChanged");
+                                }
+                                return;
+                            }
+
+                            showCachedPage(server, sender, refreshed.players, page);
                         } finally {
                             loading.set(false);
                         }
@@ -227,6 +241,34 @@ public class Commandofflineplayers extends EssentialsCommand {
             this.uuid = uuid;
             this.name = name;
             this.lastLogout = lastLogout;
+        }
+    }
+
+    static final class PlayerCache {
+        private long generation;
+        private CachedPlayers current;
+
+        synchronized long getGeneration() {
+            return generation;
+        }
+
+        synchronized void invalidate() {
+            generation++;
+            current = null;
+        }
+
+        synchronized CachedPlayers getFresh(final long now) {
+            return current != null && current.isFresh(now) ? current : null;
+        }
+
+        synchronized boolean publish(final long expectedGeneration,
+                                     final CachedPlayers players) {
+            if (generation != expectedGeneration) {
+                return false;
+            }
+
+            current = players;
+            return true;
         }
     }
 

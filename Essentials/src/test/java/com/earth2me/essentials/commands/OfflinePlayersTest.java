@@ -202,6 +202,41 @@ public class OfflinePlayersTest {
         assertEquals(2, players.size());
     }
 
+    @Test
+    public void testCacheInvalidation() {
+        final Commandofflineplayers.PlayerCache cache =
+                new Commandofflineplayers.PlayerCache();
+
+        final Commandofflineplayers.CachedPlayers players =
+                new Commandofflineplayers.CachedPlayers(Collections.emptyList(), 0L);
+
+        assertTrue(cache.publish(cache.getGeneration(), players));
+        assertEquals(players, cache.getFresh(0L));
+
+        cache.invalidate();
+
+        assertEquals(null, cache.getFresh(0L));
+    }
+
+    @Test
+    public void testInvalidationDuringScan() {
+        final Commandofflineplayers.PlayerCache cache =
+                new Commandofflineplayers.PlayerCache();
+
+        final long generation = cache.getGeneration();
+
+        final Commandofflineplayers.CachedPlayers players =
+                new Commandofflineplayers.CachedPlayers(Collections.emptyList(), 0L);
+
+        cache.invalidate();
+
+        assertFalse(cache.publish(generation, players));
+        assertEquals(null, cache.getFresh(0L));
+
+        assertTrue(cache.publish(cache.getGeneration(), players));
+        assertEquals(players, cache.getFresh(0L));
+    }
+
     private User createUser(final String name, final boolean npc) {
         final User user = mock(User.class);
 
