@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -56,7 +58,7 @@ public class OfflinePlayersTest {
 
         for (int i = 0; i < 21; i++) {
             players.add(new Commandofflineplayers.OfflinePlayerEntry(
-                    new UUID(0, i), "Player" + i));
+                    new UUID(0, i), "Player" + i, 0L));
         }
 
         assertEquals(10, Commandofflineplayers.getPage(players, 1).size());
@@ -116,6 +118,7 @@ public class OfflinePlayersTest {
         assertEquals(2, players.size());
         assertEquals("Alpha", players.get(0).name);
         assertEquals(alpha, players.get(0).uuid);
+        assertEquals(1000L, players.get(0).lastLogout);
         assertEquals("bravo", players.get(1).name);
         assertEquals(bravo, players.get(1).uuid);
 
@@ -146,11 +149,65 @@ public class OfflinePlayersTest {
         assertEquals(second, players.get(1).uuid);
     }
 
+    @Test
+    public void testLastSeenValidation() {
+        assertTrue(Commandofflineplayers.hasKnownLastSeen(500L, 1000L));
+        assertTrue(Commandofflineplayers.hasKnownLastSeen(1000L, 1000L));
+        assertFalse(Commandofflineplayers.hasKnownLastSeen(0L, 1000L));
+        assertFalse(Commandofflineplayers.hasKnownLastSeen(-1L, 1000L));
+        assertFalse(Commandofflineplayers.hasKnownLastSeen(1001L, 1000L));
+    }
+
+    @Test
+    public void testCacheExpiration() {
+        final Commandofflineplayers.CachedPlayers cache =
+                new Commandofflineplayers.CachedPlayers(Collections.emptyList(), 0L);
+
+        assertTrue(cache.isFresh(0L));
+        assertTrue(cache.isFresh(Commandofflineplayers.CACHE_DURATION - 1));
+        assertFalse(cache.isFresh(Commandofflineplayers.CACHE_DURATION));
+        assertFalse(cache.isFresh(-1L));
+    }
+
+    @Test
+    public void testCacheImmutability() {
+        final List<Commandofflineplayers.OfflinePlayerEntry> players = new ArrayList<>();
+        players.add(new Commandofflineplayers.OfflinePlayerEntry(
+                new UUID(0, 1), "Steve", 1000L));
+
+        final Commandofflineplayers.CachedPlayers cache =
+                new Commandofflineplayers.CachedPlayers(players, 0L);
+
+        players.clear();
+
+        assertEquals(1, cache.players.size());
+        assertThrows(UnsupportedOperationException.class, () -> cache.players.clear());
+    }
+
+    @Test
+    public void testCachedOnlinePlayerFiltering() {
+        final UUID first = new UUID(0, 1);
+        final UUID second = new UUID(0, 2);
+
+        final List<Commandofflineplayers.OfflinePlayerEntry> players = Arrays.asList(
+                new Commandofflineplayers.OfflinePlayerEntry(first, "Alpha", 1000L),
+                new Commandofflineplayers.OfflinePlayerEntry(second, "Bravo", 2000L));
+
+        final List<Commandofflineplayers.OfflinePlayerEntry> filtered =
+                Commandofflineplayers.filterOnlinePlayers(
+                        players, Collections.singleton(first));
+
+        assertEquals(1, filtered.size());
+        assertEquals(second, filtered.get(0).uuid);
+        assertEquals(2, players.size());
+    }
+
     private User createUser(final String name, final boolean npc) {
         final User user = mock(User.class);
 
         when(user.getLastAccountName()).thenReturn(name);
         when(user.isNPC()).thenReturn(npc);
+        when(user.getLastLogout()).thenReturn(1000L);
 
         return user;
     }
