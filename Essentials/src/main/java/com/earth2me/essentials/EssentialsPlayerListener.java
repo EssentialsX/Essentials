@@ -1257,8 +1257,8 @@ public class EssentialsPlayerListener implements Listener {
             final Set<PluginCommand> toRemove = new HashSet<>();
 
             return label -> {
-                if (isEssentialsCommand(label)) {
-                    final PluginCommand command = ess.getServer().getPluginCommand(label);
+                final PluginCommand command = getEssentialsCommand(label);
+                if (command != null) {
                     if (!checked.contains(command)) {
                         checked.add(command);
                         if (!user.isAuthorized(command.getName().equals("r") ? "essentials.msg" : "essentials." + command.getName())) {
@@ -1272,17 +1272,20 @@ public class EssentialsPlayerListener implements Listener {
         }
 
         /**
-         * Returns true if all of the following are true:
+         * Returns the command registered under the given label if all of the following are true, otherwise null:
          * - The command is a plugin command
          * - The plugin command is from an official EssentialsX plugin or addon
          * - There is no known alternative OR the alternative is overridden by Essentials
          */
-        private boolean isEssentialsCommand(final String label) {
+        private PluginCommand getEssentialsCommand(final String label) {
             final PluginCommand command = ess.getServer().getPluginCommand(label);
 
-            return command != null
+            if (command != null
                     && (command.getPlugin() == ess || command.getPlugin().getClass().getName().startsWith("com.earth2me.essentials") || command.getPlugin().getClass().getName().startsWith("net.essentialsx"))
-                    && (ess.getSettings().isCommandOverridden(label) || ess.getAlternativeCommandsHandler().getAlternative(label) == null);
+                    && (ess.getSettings().isCommandOverridden(label) || ess.getAlternativeCommandsHandler().getAlternative(label) == null)) {
+                return command;
+            }
+            return null;
         }
     }
 }
