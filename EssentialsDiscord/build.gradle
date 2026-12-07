@@ -8,6 +8,11 @@ dependencies {
         exclude(module: 'opus-java')
     }
     implementation 'net.essentialsx.deps:emoji-java:v6.1.0'
+    constraints {
+        implementation('org.json:json:20260719') {
+            because 'The bundled JSON parser needs fixes for CVE-2023-5072 and CVE-2026-59171'
+        }
+    }
     implementation('club.minnced:discord-webhooks:0.8.4') {
         exclude(module: 'okhttp')
     }
