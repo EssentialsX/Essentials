@@ -322,6 +322,7 @@ public class EssentialsPlayerListener implements Listener {
             user.setLastLogout(System.currentTimeMillis());
         }
         user.stopTransaction();
+        ((Essentials) ess).invalidateOfflinePlayersCache();
 
         user.dispose();
     }
@@ -352,6 +353,7 @@ public class EssentialsPlayerListener implements Listener {
 
         @EventHandler(priority = EventPriority.HIGHEST)
         public void onPlayerJoin(final PlayerJoinEvent event) {
+            ((Essentials) ess).invalidateOfflinePlayersCache();
             final User user = ess.getUser(event.getPlayer());
             if (user == null) {
                 legacyJoinFlow(event);
@@ -383,6 +385,7 @@ public class EssentialsPlayerListener implements Listener {
     private final class JoinListenerPre1_21 implements Listener {
         @EventHandler(priority = EventPriority.HIGHEST)
         public void onPlayerJoin(final PlayerJoinEvent event) {
+            ((Essentials) ess).invalidateOfflinePlayersCache();
             legacyJoinFlow(event);
         }
     }
