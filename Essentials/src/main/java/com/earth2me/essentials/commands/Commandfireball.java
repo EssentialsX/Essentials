@@ -11,7 +11,7 @@ import org.bukkit.entity.Arrow;
 import org.bukkit.entity.DragonFireball;
 import org.bukkit.entity.Egg;
 import org.bukkit.entity.Fireball;
-import org.bukkit.entity.Iceball;
+import org.bukkit.entity.IceBall;
 import org.bukkit.entity.LargeFireball;
 import org.bukkit.entity.LingeringPotion;
 import org.bukkit.entity.Projectile;
@@ -62,7 +62,7 @@ public class Commandfireball extends EssentialsCommand {
         }
 
         if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v26_4_R01)) {
-            builder.put("iceball", Iceball.class);
+            builder.put("iceball", IceBall.class);
         }
 
         types = builder.build();
