@@ -243,7 +243,7 @@ public final class LocationUtil {
         final int origZ = z;
         while (isBlockAboveAir(ess, world, x, y, z)) {
             y -= 1;
-            if (y < 0) {
+            if (y < worldMinY) {
                 y = origY;
                 break;
             }

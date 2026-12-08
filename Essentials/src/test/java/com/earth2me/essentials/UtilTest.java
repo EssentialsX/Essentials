@@ -91,6 +91,44 @@ public class UtilTest {
         assertEquals(128, result.getBlockY());
     }
 
+    @Test
+    public void testSafeLocationRespectsNegativeMinHeight() throws Exception {
+        final IEssentials essentials = mock(IEssentials.class);
+        final ISettings settings = mock(ISettings.class);
+        final WorldInfoProvider worldInfoProvider = mock(WorldInfoProvider.class);
+        final World world = mock(World.class);
+        final WorldBorder worldBorder = mock(WorldBorder.class);
+        final Block hollow = mock(Block.class);
+        final Block solid = mock(Block.class);
+
+        when(essentials.provider(WorldInfoProvider.class)).thenReturn(worldInfoProvider);
+        when(essentials.getSettings()).thenReturn(settings);
+        when(settings.isConsiderWorldHeightForTeleportSafety()).thenReturn(true);
+        when(worldInfoProvider.getMinHeight(world)).thenReturn(-64);
+        when(worldInfoProvider.getLogicalHeight(world)).thenReturn(256);
+        when(worldInfoProvider.getMaxHeight(world)).thenReturn(320);
+        when(world.getWorldBorder()).thenReturn(worldBorder);
+        when(worldBorder.getCenter()).thenReturn(new Location(world, 0, 0, 0));
+        when(worldBorder.getSize()).thenReturn(60_000_000D);
+        when(hollow.getType()).thenReturn(Material.LIGHT);
+        when(solid.getType()).thenReturn(Material.BEDROCK);
+        when(world.getBlockAt(anyInt(), anyInt(), anyInt())).thenAnswer(invocation -> {
+            final int x = invocation.getArgument(0);
+            final int y = invocation.getArgument(1);
+            final int z = invocation.getArgument(2);
+            return x == 0 && z == 0 && y <= -20 ? solid : hollow;
+        });
+        when(world.getHighestBlockYAt(anyInt(), anyInt())).thenReturn(0);
+
+        // The destination is in the air at y=5 with the only floor far below y=0, which is valid in
+        // 1.18+ worlds where the minimum height is negative.
+        final Location result = LocationUtil.getSafeDestination(essentials, new Location(world, 0.5, 5, 0.5));
+
+        assertEquals(0, result.getBlockX());
+        assertEquals(-19, result.getBlockY());
+        assertEquals(0, result.getBlockZ());
+    }
+
     private Location getSafeDestinationWithLogicalHeightSetting(final boolean considerWorldHeight) throws Exception {
         final IEssentials essentials = mock(IEssentials.class);
         final ISettings settings = mock(ISettings.class);
