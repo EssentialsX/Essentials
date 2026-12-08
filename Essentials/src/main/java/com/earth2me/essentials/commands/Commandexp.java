@@ -65,7 +65,7 @@ public class Commandexp extends EssentialsLoopCommand {
             case TAKE: {
                 if (args.length == 3 && cmd.hasOtherPermission(user)) {
                     loopOnlinePlayersConsumer(server, sender, false, true, args[1], player -> setExp(sender, player, "-" + args[2], true));
-                } else if (args.length == 2) {
+                } else if (args.length == 2 && user != null) {
                     setExp(sender, user, "-" + args[1], true);
                 } else {
                     throw new NotEnoughArgumentsException();
