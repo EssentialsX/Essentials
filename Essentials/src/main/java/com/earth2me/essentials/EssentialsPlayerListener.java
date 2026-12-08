@@ -664,6 +664,17 @@ public class EssentialsPlayerListener implements Listener {
                     event.disallow(PlayerLoginEvent.Result.KICK_FULL, tlLiteral("serverFull"));
                 }
             }
+            if (event.getResult() == PlayerLoginEvent.Result.KICK_WHITELIST) {
+                final User kfuser = ess.getUser(event.getPlayer());
+                kfuser.update(event.getPlayer());
+                if (kfuser.isAuthorized("essentials.whitelist.bypass")) {
+                    event.allow();
+                    return;
+                }
+                if (ess.getSettings().isCustomWhitelistMessage()) {
+                    event.disallow(PlayerLoginEvent.Result.KICK_WHITELIST, tlLiteral("whitelistKick"));
+                }
+            }
         }
     }
 
