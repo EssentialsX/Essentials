@@ -56,6 +56,7 @@ public class Commandpweather extends EssentialsLoopCommand {
             for (final User player : ess.getOnlineUsers()) {
                 getUserWeather(sender, player);
             }
+            return;
         }
 
         if (args.length > 1 && !sender.isAuthorized("essentials.pweather.others") && !args[1].equalsIgnoreCase(sender.getSelfSelector())) {
