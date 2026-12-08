@@ -41,7 +41,7 @@ public class Commandkick extends EssentialsCommand {
         String kickReason = args.length > 1 ? getFinalArg(args, 1) : ess.getAdventureFacet().miniToLegacy(tlLiteral("kickDefault"));
         kickReason = FormatUtil.replaceFormat(kickReason.replace("\\n", "\n").replace("|", "\n"));
 
-        final UserKickEvent event = new UserKickEvent(user, target, kickReason);
+        final UserKickEvent event = new UserKickEvent(target, user, kickReason);
         ess.getServer().getPluginManager().callEvent(event);
 
         if (event.isCancelled()) {
