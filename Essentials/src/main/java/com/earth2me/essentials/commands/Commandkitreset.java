@@ -20,8 +20,8 @@ public class Commandkitreset extends EssentialsCommand {
             throw new NotEnoughArgumentsException();
         }
 
-        final String kitName = args[0];
-        if (ess.getKits().getKit(kitName) == null) {
+        final String kitName = ess.getKits().matchKit(args[0]);
+        if (kitName == null) {
             throw new TranslatableException("kitNotFound");
         }
 
@@ -44,8 +44,8 @@ public class Commandkitreset extends EssentialsCommand {
             throw new NotEnoughArgumentsException();
         }
 
-        final String kitName = args[0];
-        if (ess.getKits().getKit(kitName) == null) {
+        final String kitName = ess.getKits().matchKit(args[0]);
+        if (kitName == null) {
             throw new TranslatableException("kitNotFound");
         }
 
