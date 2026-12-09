@@ -266,12 +266,12 @@ public class Kit {
 
             for (final ItemStack itemStack : leftover.values()) {
                 int spillAmount = itemStack.getAmount();
+                final int dropMaxStackSize = Math.max(1, itemStack.getMaxStackSize());
                 while (spillAmount > 0) {
-                    if (maxStackSize != 0) {
-                        itemStack.setAmount(Math.min(spillAmount, itemStack.getMaxStackSize()));
-                    }
-                    user.getWorld().dropItemNaturally(user.getLocation(), itemStack);
-                    spillAmount -= itemStack.getAmount();
+                    final ItemStack dropStack = itemStack.clone();
+                    dropStack.setAmount(Math.min(spillAmount, dropMaxStackSize));
+                    user.getWorld().dropItemNaturally(user.getLocation(), dropStack);
+                    spillAmount -= dropStack.getAmount();
                 }
                 spew = true;
             }
