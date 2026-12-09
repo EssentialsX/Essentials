@@ -409,11 +409,11 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         request.setHere(here);
         request.setLocation(here ? player.getLocation() : this.getLocation());
 
-        // Handle max queue size
+        // Handle max queue size, evicting the oldest request as documented for tpa-max-requests
         teleportRequestQueue.remove(request.getName());
         if (teleportRequestQueue.size() >= ess.getSettings().getTpaMaxRequests()) {
             final List<String> keys = new ArrayList<>(teleportRequestQueue.keySet());
-            teleportRequestQueue.remove(keys.get(keys.size() - 1));
+            teleportRequestQueue.remove(keys.get(0));
         }
 
         // Add request to queue
