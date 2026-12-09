@@ -4,6 +4,7 @@ import com.earth2me.essentials.craftbukkit.Inventories;
 import com.earth2me.essentials.craftbukkit.SetExpFix;
 import com.earth2me.essentials.adventure.AdventureUtil;
 import com.earth2me.essentials.utils.NumberUtil;
+import com.earth2me.essentials.utils.StringUtil;
 import com.earth2me.essentials.utils.VersionUtil;
 import net.ess3.api.IEssentials;
 import net.ess3.api.IUser;
@@ -87,14 +88,7 @@ public class Trade {
         sb.append(DateFormat.getDateTimeInstance(DateFormat.FULL, DateFormat.FULL).format(new Date()));
         sb.append("\",\"");
         if (sender != null) {
-            String senderIdentifier = sender;
-            if (ess.getSettings().isEcoLogUUIDEnabled()) {
-                final UUID uuid = ess.getUsers().getNameCache().get(sender);
-                if (uuid != null) {
-                    senderIdentifier = uuid.toString();
-                }
-            }
-            sb.append(senderIdentifier);
+            sb.append(getLogIdentifier(sender, ess));
         }
         sb.append("\",");
         if (charge == null) {
@@ -120,14 +114,7 @@ public class Trade {
         }
         sb.append(",\"");
         if (receiver != null) {
-            String receiverIdentifier = receiver;
-            if (ess.getSettings().isEcoLogUUIDEnabled()) {
-                final UUID uuid = ess.getUsers().getNameCache().get(receiver);
-                if (uuid != null) {
-                    receiverIdentifier = uuid.toString();
-                }
-            }
-            sb.append(receiverIdentifier);
+            sb.append(getLogIdentifier(receiver, ess));
         }
         sb.append("\",");
         if (pay == null) {
@@ -174,6 +161,16 @@ public class Trade {
         } catch (final IOException ex) {
             Essentials.getWrappedLogger().log(Level.SEVERE, null, ex);
         }
+    }
+
+    private static String getLogIdentifier(final String name, final IEssentials ess) {
+        if (!ess.getSettings().isEcoLogUUIDEnabled()) {
+            return name;
+        }
+        // The usermap name cache is keyed by sanitized names when safe-usermap-names is enabled.
+        final String lookup = ess.getSettings().isSafeUsermap() ? StringUtil.safeString(name) : name;
+        final UUID uuid = ess.getUsers().getNameCache().get(lookup);
+        return uuid != null ? uuid.toString() : name;
     }
 
     public static void closeLog() {
