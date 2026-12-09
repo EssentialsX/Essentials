@@ -38,6 +38,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -367,7 +368,7 @@ public abstract class AbstractItemDb implements IConf, net.ess3.api.IItemDb {
                 if (!first) {
                     sb.append(","); // same thing as above.
                 }
-                sb.append("#").append(Integer.toHexString(c.asRGB()));
+                sb.append("#").append(String.format(Locale.ROOT, "%06x", c.asRGB()));
                 first = false;
             }
             sb.append(" ");
@@ -381,7 +382,7 @@ public abstract class AbstractItemDb implements IConf, net.ess3.api.IItemDb {
                 if (!first) {
                     sb.append(","); // same thing as above.
                 }
-                sb.append("#").append(Integer.toHexString(c.asRGB()));
+                sb.append("#").append(String.format(Locale.ROOT, "%06x", c.asRGB()));
                 first = false;
             }
             sb.append(" ");
