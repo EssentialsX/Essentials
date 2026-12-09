@@ -143,7 +143,8 @@ public enum Mob {
     ZOMBIE_NAUTILUS("ZombieNautilus", Enemies.NEUTRAL, "ZOMBIE_NAUTILUS"),
     PARCHED("Parched", Enemies.ENEMY, "PARCHED"),
     SULFUR_CUBE("SulfurCube", Enemies.FRIENDLY, "SULFUR_CUBE"),
-    CUSHION("Cushion", Enemies.FRIENDLY, "CUSHION")
+    CUSHION("Cushion", Enemies.FRIENDLY, "CUSHION"),
+    FROSTBITE("Frostbite", Enemies.ENEMY, "FROSTBITE")
     ;
 
     private static final Map<String, Mob> hashMap = new HashMap<>();

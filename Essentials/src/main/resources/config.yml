@@ -1213,6 +1213,7 @@ protect:
       parched: false
       sulfur_cube: false
       cushion: false
+      frostbite: false
 
   # The maximum height a creeper can explode. -1 allows them to explode everywhere.
   # Set 'creeper-explosion' above to true if you want to disable creeper explosions completely.
