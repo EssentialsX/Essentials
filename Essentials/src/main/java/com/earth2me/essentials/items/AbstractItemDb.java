@@ -238,6 +238,11 @@ public abstract class AbstractItemDb implements IConf, net.ess3.api.IItemDb {
                     sb.append(flag.name());
                     first = false;
                 }
+                sb.append(" ");
+            }
+
+            if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_11_R01) && meta.isUnbreakable()) {
+                sb.append("unbreakable ");
             }
         }
 
