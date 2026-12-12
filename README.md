@@ -18,7 +18,7 @@ The official upstream repository for the original Essentials project is at https
 EssentialsX is a continuation of the Essentials plugin suite, updated to support modern Minecraft and Spigot versions.
 
 It provides countless new features, performance enhancements and fixes that are not available in the original
-Essentials or Spigot-Essentials. [For more details, see the wiki.](https://essentialsx.net/wiki/Improvements.html)
+Essentials or Spigot-Essentials. [For more details, see the wiki.](https://essentialsx.net/wiki/improvements)
 
 If you're coming from the original Essentials plugin, EssentialsX is a drop-in replacement for Essentials. It does,
 however, have some new requirements:
@@ -76,7 +76,7 @@ To add EssentialsX to your build system, you should use the following artifacts:
 
 | Type           | Group ID          | Artifact ID   | Version           |
 |:---------------|:------------------|:--------------|:------------------|
-| Latest release | `net.essentialsx` | `EssentialsX` | `2.22.0`          |
+| Latest release | `net.essentialsx` | `EssentialsX` | `2.21.2`          |
 | Snapshots      | `net.essentialsx` | `EssentialsX` | `2.22.1-SNAPSHOT` |
 | Older releases | `net.ess3`        | `EssentialsX` | `2.18.2`          |
 
@@ -85,7 +85,7 @@ From `2.19.0` onwards, EssentialsX uses the `net.essentialsx` group ID.
 When updating your plugin, make sure you use the correct group ID.
 
 You can find more information, including Maven and Gradle examples, at the
-[wiki](https://essentialsx.net/wiki/Common-Issues.html#how-do-i-add-essentialsx-as-a-dependency).
+[wiki](https://essentialsx.net/wiki/faq#how-do-i-add-essentialsx-as-a-dependency).
 
 ## Support the EssentialsX project
 
@@ -119,5 +119,5 @@ See [CONTRIBUTING.md](https://github.com/EssentialsX/Essentials/blob/2.x/CONTRIB
   and ["bug: unconfirmed"](https://github.com/EssentialsX/Essentials/issues?q=is%3Aissue+is%3Aopen+sort%3Aupdated-desc+label%3A%22bug%3A+unconfirmed%22)
   issues, where you can find issues that need extra testing and investigation.
 * Do you want to help others set up EssentialsX? You can contribute to the
-  [EssentialsX docs](https://github.com/EssentialsX/wiki). You can also join the
+  [EssentialsX website and docs](https://github.com/EssentialsX/website-next). You can also join the
   [MOSS Discord community](https://discord.gg/casfFyh) and provide direct community support to other EssentialsX users.
