@@ -1,5 +1,8 @@
+import me.modmuss50.mpp.ReleaseType
+
 plugins {
     id("essentials.shadow-module")
+    id("me.modmuss50.mod-publish-plugin") version "04fb4ab"
 }
 
 dependencies {
@@ -74,6 +77,33 @@ tasks.register('publishHangar', PublishHangarTask) {
     versions.set(providers.gradleProperty('supportedVersions'))
     apiUrl.set(providers.gradleProperty('hangarApiUrl').orElse('https://hangar.papermc.io/api/v1'))
     notes.set(rootProject.layout.projectDirectory.file(providers.gradleProperty('releaseNotesFile')))
+}
+
+def releaseModules = ['EssentialsX', 'EssentialsXAntiBuild', 'EssentialsXChat', 'EssentialsXDiscord',
+                      'EssentialsXDiscordLink', 'EssentialsXGeoIP', 'EssentialsXProtect', 'EssentialsXSpawn', 'EssentialsXXMPP']
+
+// One CurseForge/BukkitDev file: the core plugin plus every module attached as an additional file
+publishMods {
+    def tag = providers.gradleProperty('releaseTag')
+    def jar = { String module ->
+        objects.fileProperty().value(rootProject.layout.projectDirectory.file(tag.map { "release-jars/${module}-${it}.jar" }))
+    }
+    dryRun = providers.gradleProperty('publishDryRun').map { it.toBoolean() }.orElse(false)
+    file = jar('EssentialsX')
+    displayName = providers.gradleProperty('releaseName')
+    version = tag
+    type = ReleaseType.STABLE
+    changelog = providers.fileContents(rootProject.layout.projectDirectory.file(providers.gradleProperty('releaseNotesFile'))).asText
+    modLoaders.add('bukkit')
+
+    curseforge {
+        projectId = '93271'
+        accessToken = providers.environmentVariable('CURSEFORGE_TOKEN')
+        minecraftVersions.addAll(providers.gradleProperty('supportedVersions').map { new groovy.json.JsonSlurper().parseText(it) as List<String> })
+        releaseModules.drop(1).each { module ->
+            additionalFile(jar(module)) { name = module }
+        }
+    }
 }
 
 shadowJar {

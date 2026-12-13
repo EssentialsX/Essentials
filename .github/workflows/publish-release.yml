@@ -1,7 +1,7 @@
 name: Publish release to plugin platforms
 
 # Configure MODRINTH_TOKEN (VERSION_CREATE for all nine projects) and
-# HANGAR_TOKEN (create_version for Essentials) in Actions secrets.
+# CURSEFORGE_TOKEN (CurseForge API token; also publishes BukkitDev), HANGAR_TOKEN (create_version for Essentials) in Actions secrets.
 # Attach all nine module JARs before publishing the GitHub release.
 on:
   release:
@@ -127,6 +127,37 @@ jobs:
           ./gradlew publishHangar
           -PreleaseTag="${{ github.event.release.tag_name }}"
           -PreleaseUrl="${{ github.event.release.html_url }}"
+          -PsupportedVersions='${{ needs.prepare.outputs.versions }}'
+          -PreleaseNotesFile="$PWD/release-notes/release-notes.md"
+
+  curseforge:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-jars
+          path: release-jars
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+          path: release-notes
+      - name: Publish to CurseForge and BukkitDev
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          RELEASE_NAME: ${{ github.event.release.name }}
+        run: >
+          ./gradlew publishCurseforge
+          -PreleaseTag="${{ github.event.release.tag_name }}"
+          -PreleaseName="$RELEASE_NAME"
           -PsupportedVersions='${{ needs.prepare.outputs.versions }}'
           -PreleaseNotesFile="$PWD/release-notes/release-notes.md"
 
