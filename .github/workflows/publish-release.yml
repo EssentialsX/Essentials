@@ -1,0 +1,163 @@
+name: Publish release to plugin platforms
+
+# Configure MODRINTH_TOKEN (VERSION_CREATE for all nine projects) and
+# HANGAR_TOKEN (create_version for Essentials) in Actions secrets.
+# Attach all nine module JARs before publishing the GitHub release.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: ${{ github.repository == 'EssentialsX/Essentials' && !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.versions.outputs.versions }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Generate supported versions
+        id: versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew versionData
+          versions=$(jq -ce '
+            .supportedVersions
+            | if type != "array" or length == 0 then error("No supported versions") else . end
+            | map(capture("^(?<version>[0-9]+(\\.[0-9]+)+)-R[0-9]+\\.[0-9]+(-SNAPSHOT)?$").version)
+            | if length != (unique | length) then error("Duplicate supported versions") else . end
+          ' generated/version-data.json)
+          echo "versions=$versions" >> "$GITHUB_OUTPUT"
+      - name: Download and validate release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected a stable x.y.z tag" >&2; exit 1; }
+          gh release download "$TAG" --pattern '*.jar' --dir release-jars
+          for module in EssentialsX EssentialsXAntiBuild EssentialsXChat EssentialsXDiscord \
+              EssentialsXDiscordLink EssentialsXGeoIP EssentialsXProtect EssentialsXSpawn EssentialsXXMPP; do
+            test -s "release-jars/$module-$TAG.jar" || { echo "Missing or empty $module release JAR" >&2; exit 1; }
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-jars
+          path: release-jars/
+          if-no-files-found: error
+
+  hangar:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: ./.github/actions/publish-hangar
+        with:
+          token: ${{ secrets.HANGAR_TOKEN }}
+          versions: ${{ needs.prepare.outputs.versions }}
+
+  modrinth-core:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-jars
+          path: release-jars
+      - uses: ./.github/actions/publish-modrinth
+        with:
+          token: ${{ secrets.MODRINTH_TOKEN }}
+          versions: ${{ needs.prepare.outputs.versions }}
+          module: EssentialsX
+          project: hXiIvTyT
+          optional: '["Vebnzrzj"]'
+
+  modrinth-modules:
+    needs: [prepare, modrinth-core]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {module: EssentialsXAntiBuild, project: KPfTOjGm, optional: '[]'}
+          - {module: EssentialsXChat, project: 2qgyQbO1, optional: '["T6TZJYX4"]'}
+          - {module: EssentialsXGeoIP, project: 3yb40IgO, optional: '[]'}
+          - {module: EssentialsXProtect, project: lyP3EhLg, optional: '[]'}
+          - {module: EssentialsXSpawn, project: sYpvDxGJ, optional: '[]'}
+          - {module: EssentialsXXMPP, project: IWjhyNzg, optional: '[]'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-jars
+          path: release-jars
+      - uses: ./.github/actions/publish-modrinth
+        with:
+          token: ${{ secrets.MODRINTH_TOKEN }}
+          versions: ${{ needs.prepare.outputs.versions }}
+          module: ${{ matrix.module }}
+          project: ${{ matrix.project }}
+          optional: ${{ matrix.optional }}
+          requires-core: 'true'
+
+  modrinth-discord:
+    needs: [prepare, modrinth-core]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-jars
+          path: release-jars
+      - uses: ./.github/actions/publish-modrinth
+        with:
+          token: ${{ secrets.MODRINTH_TOKEN }}
+          versions: ${{ needs.prepare.outputs.versions }}
+          module: EssentialsXDiscord
+          project: Vem8mYeH
+          optional: '["lKEzGugV"]'
+          requires-core: 'true'
+
+  modrinth-discord-link:
+    needs: [prepare, modrinth-discord]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-jars
+          path: release-jars
+      - uses: ./.github/actions/publish-modrinth
+        with:
+          token: ${{ secrets.MODRINTH_TOKEN }}
+          versions: ${{ needs.prepare.outputs.versions }}
+          module: EssentialsXDiscordLink
+          project: cj1AijZw
+          requires-core: 'true'
+          requires-discord: 'true'

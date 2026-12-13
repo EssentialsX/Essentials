@@ -1,0 +1,106 @@
+name: Publish a Modrinth version
+description: Upload one GitHub release asset to its Modrinth project.
+inputs:
+  token:
+    required: true
+    description: Modrinth version creation token.
+  versions:
+    required: true
+    description: JSON array of supported Minecraft versions.
+  module:
+    required: true
+    description: Release asset prefix.
+  project:
+    required: true
+    description: Modrinth project ID.
+  optional:
+    default: '[]'
+    description: JSON array of optional Modrinth project IDs.
+  requires-core:
+    default: 'false'
+    description: Require the matching EssentialsX version.
+  requires-discord:
+    default: 'false'
+    description: Require the matching EssentialsX Discord version.
+  api-url:
+    default: https://api.modrinth.com/v2
+    description: Modrinth API base URL.
+runs:
+  using: composite
+  steps:
+    - name: Publish Modrinth version
+      shell: bash
+      env:
+        MODRINTH_TOKEN: ${{ inputs.token }}
+        VERSIONS: ${{ inputs.versions }}
+        MODULE: ${{ inputs.module }}
+        PROJECT: ${{ inputs.project }}
+        OPTIONAL: ${{ inputs.optional }}
+        REQUIRES_CORE: ${{ inputs.requires-core }}
+        REQUIRES_DISCORD: ${{ inputs.requires-discord }}
+        API_URL: ${{ inputs.api-url }}
+      run: |
+        set -euo pipefail
+        test -n "$MODRINTH_TOKEN" || { echo "MODRINTH_TOKEN is missing" >&2; exit 1; }
+        tag=$(jq -er '.release.tag_name' "$GITHUB_EVENT_PATH")
+        [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid release tag" >&2; exit 1; }
+        file="release-jars/$MODULE-$tag.jar"
+        test -s "$file" || { echo "Missing release asset: $file" >&2; exit 1; }
+        user_agent='EssentialsX/Essentials release automation (https://github.com/EssentialsX/Essentials)'
+        response="$RUNNER_TEMP/modrinth-response.json"
+        get_version() {
+          curl --silent --show-error --fail-with-body \
+            -H "User-Agent: $user_agent" -H "Authorization: $MODRINTH_TOKEN" \
+            "$API_URL/project/$1/version/$tag"
+        }
+        status=$(curl --silent --show-error -o "$response" -w '%{http_code}' \
+          -H "User-Agent: $user_agent" -H "Authorization: $MODRINTH_TOKEN" \
+          "$API_URL/project/$PROJECT/version/$tag")
+        if [[ "$status" == 200 ]]; then
+          hash=$(sha512sum "$file" | cut -d' ' -f1)
+          jq -e --arg filename "${file##*/}" --arg hash "$hash" \
+            'any(.files[]; .filename == $filename and .hashes.sha512 == $hash)' "$response" > /dev/null \
+            || { echo "Existing Modrinth version has a different file" >&2; exit 1; }
+          echo "$MODULE $tag already exists on Modrinth"
+          exit 0
+        elif [[ "$status" != 404 ]]; then
+          echo "Modrinth version lookup failed: HTTP $status" >&2
+          cat "$response" >&2
+          exit 1
+        fi
+
+        available=$(curl --silent --show-error --fail-with-body -H "User-Agent: $user_agent" "$API_URL/tag/game_version")
+        jq -en --argjson wanted "$VERSIONS" --argjson available "$available" \
+          '$wanted - [$available[].version] | if length == 0 then true else error("Unknown Modrinth versions: \(.)") end' > /dev/null
+        dependencies=$(jq -cn --argjson optional "$OPTIONAL" \
+          '$optional | map({project_id: ., dependency_type: "optional"})')
+        if [[ "$REQUIRES_CORE" == true ]]; then
+          core=$(get_version hXiIvTyT | jq -er '.id')
+          dependencies=$(jq -cn --argjson deps "$dependencies" --arg id "$core" \
+            '$deps + [{project_id:"hXiIvTyT", version_id:$id, dependency_type:"required"}]')
+        fi
+        if [[ "$REQUIRES_DISCORD" == true ]]; then
+          discord=$(get_version Vem8mYeH | jq -er '.id')
+          dependencies=$(jq -cn --argjson deps "$dependencies" --arg id "$discord" \
+            '$deps + [{project_id:"Vem8mYeH", version_id:$id, dependency_type:"required"}]')
+        fi
+        # Modrinth and Hangar don't auto-link GitHub references, so expand #123 and @user into links
+        jq -jr '.release.body // ""' "$GITHUB_EVENT_PATH" | perl -pe '
+          s{(?<![\w/&#\[])(?<!\]\()#(\d+)\b}{[#$1](https://github.com/$ENV{GITHUB_REPOSITORY}/issues/$1)}g;
+          s{(?<![\w/@.`\[])@([A-Za-z0-9][A-Za-z0-9-]*)\b(?!/)}{[\@$1](https://github.com/$1)}g;
+        ' > "$RUNNER_TEMP/release-notes.md"
+        jq -cn --arg project "$PROJECT" --arg name "$MODULE $tag" --arg tag "$tag" \
+          --rawfile notes "$RUNNER_TEMP/release-notes.md" --argjson versions "$VERSIONS" \
+          --argjson dependencies "$dependencies" \
+          '{project_id:$project, name:$name, version_number:$tag, changelog:$notes,
+            version_type:"release", featured:false, game_versions:$versions, loaders:["bukkit","paper","spigot"],
+            dependencies:$dependencies, file_parts:["file"], primary_file:"file"}' > "$RUNNER_TEMP/modrinth-metadata.json"
+        if ! curl --silent --show-error --fail-with-body -X POST \
+          -H "User-Agent: $user_agent" -H "Authorization: $MODRINTH_TOKEN" \
+          -F "data=<$RUNNER_TEMP/modrinth-metadata.json;type=application/json" \
+          -F "file=@$file;type=application/java-archive" "$API_URL/version" > "$response"; then
+          cat "$response" >&2
+          exit 1
+        fi
+        jq -e '.id' "$response" > /dev/null
+        echo "Published $MODULE $tag on Modrinth"
