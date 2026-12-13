@@ -208,7 +208,10 @@ public abstract class AbstractChatHandler {
             return;
         }
 
-        if (event.recipients().size() < 2) {
+        final Player sender = user.getBase();
+        final boolean noVisibleRecipients = event.recipients().stream()
+                .noneMatch(recipient -> !recipient.equals(sender) && !ess.getUser(recipient).isHiddenFrom(sender));
+        if (noVisibleRecipients) {
             user.sendTl("localNoOne");
         }
 
