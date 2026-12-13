@@ -58,7 +58,7 @@ tasks.register('spigotReleaseNotes', ReleaseNotesBBCodeTask) {
 
 tasks.register('publishModrinth', PublishModrinthTask) {
     module.set(providers.gradleProperty('module'))
-    project.set(providers.gradleProperty('modrinthProject'))
+    modrinthProject.set(providers.gradleProperty('modrinthProject'))
     optional.set(providers.gradleProperty('optionalProjects').orElse('[]'))
     requires.set(providers.gradleProperty('requiredProjects').orElse('[]'))
     tag.set(providers.gradleProperty('releaseTag'))

@@ -17,7 +17,7 @@ abstract class PublishModrinthTask : DefaultTask() {
     abstract val module: Property<String>
 
     @get:Input
-    abstract val project: Property<String>
+    abstract val modrinthProject: Property<String>
 
     /** JSON array of optional dependency project IDs. */
     @get:Input
@@ -50,7 +50,7 @@ abstract class PublishModrinthTask : DefaultTask() {
         val tag = tag.get()
         PublishHttp.requireStableTag(tag)
         val moduleName = module.get()
-        val project = project.get()
+        val project = modrinthProject.get()
         val jar = jarDirectory.get().file("$moduleName-$tag.jar").asFile
         if (!jar.isFile || jar.length() == 0L) throw GradleException("Missing release asset: ${jar.path}")
         val versions = PublishHttp.parseVersions(versions.get())
