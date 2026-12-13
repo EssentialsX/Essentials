@@ -44,6 +44,38 @@ tasks.register('versionData', VersionDataTask) {
     destination.set(rootProject.layout.projectDirectory.dir("generated").file("version-data.json"))
 }
 
+tasks.register('linkedReleaseNotes', LinkedReleaseNotesTask) {
+    notes.set(rootProject.layout.projectDirectory.file(providers.gradleProperty('releaseNotesFile')))
+    destination.set(rootProject.layout.projectDirectory.dir("generated").file("release-notes.md"))
+    repository.set(providers.environmentVariable('GITHUB_REPOSITORY').orElse('EssentialsX/Essentials'))
+}
+
+tasks.register('spigotReleaseNotes', ReleaseNotesBBCodeTask) {
+    notes.set(rootProject.layout.projectDirectory.file(providers.gradleProperty('releaseNotesFile')))
+    destination.set(rootProject.layout.projectDirectory.dir("generated").file("spigot-release-notes.bbcode"))
+    repository.set(providers.environmentVariable('GITHUB_REPOSITORY').orElse('EssentialsX/Essentials'))
+}
+
+tasks.register('publishModrinth', PublishModrinthTask) {
+    module.set(providers.gradleProperty('module'))
+    project.set(providers.gradleProperty('modrinthProject'))
+    optional.set(providers.gradleProperty('optionalProjects').orElse('[]'))
+    requires.set(providers.gradleProperty('requiredProjects').orElse('[]'))
+    tag.set(providers.gradleProperty('releaseTag'))
+    versions.set(providers.gradleProperty('supportedVersions'))
+    apiUrl.set(providers.gradleProperty('modrinthApiUrl').orElse('https://api.modrinth.com/v2'))
+    notes.set(rootProject.layout.projectDirectory.file(providers.gradleProperty('releaseNotesFile')))
+    jarDirectory.set(rootProject.layout.projectDirectory.dir('release-jars'))
+}
+
+tasks.register('publishHangar', PublishHangarTask) {
+    tag.set(providers.gradleProperty('releaseTag'))
+    releaseUrl.set(providers.gradleProperty('releaseUrl'))
+    versions.set(providers.gradleProperty('supportedVersions'))
+    apiUrl.set(providers.gradleProperty('hangarApiUrl').orElse('https://hangar.papermc.io/api/v1'))
+    notes.set(rootProject.layout.projectDirectory.file(providers.gradleProperty('releaseNotesFile')))
+}
+
 shadowJar {
     dependencies {
         include (dependency('io.papermc:paperlib'))

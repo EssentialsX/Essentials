@@ -55,10 +55,53 @@ jobs:
               EssentialsXDiscordLink EssentialsXGeoIP EssentialsXProtect EssentialsXSpawn EssentialsXXMPP; do
             test -s "release-jars/$module-$TAG.jar" || { echo "Missing or empty $module release JAR" >&2; exit 1; }
           done
+      - name: Link GitHub references in release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -jr '.release.body // ""' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/release-notes.md"
+          ./gradlew linkedReleaseNotes -PreleaseNotesFile="$RUNNER_TEMP/release-notes.md"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: generated/release-notes.md
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
           name: release-jars
           path: release-jars/
+          if-no-files-found: error
+
+  spigot-notes:
+    if: ${{ github.repository == 'EssentialsX/Essentials' && !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Convert release notes to SpigotMC BBCode
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -jr '.release.body // ""' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/release-notes.md"
+          ./gradlew spigotReleaseNotes -PreleaseNotesFile="$RUNNER_TEMP/release-notes.md"
+          {
+            echo "### SpigotMC update notes"
+            echo "Switch the resource update editor to BB code mode (toggle in the toolbar) and paste:"
+            echo
+            echo '~~~~text'
+            cat generated/spigot-release-notes.bbcode
+            echo '~~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spigot-release-notes
+          path: generated/spigot-release-notes.bbcode
           if-no-files-found: error
 
   hangar:
@@ -68,10 +111,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name }}
-      - uses: ./.github/actions/publish-hangar
+      - uses: actions/setup-java@v4
         with:
-          token: ${{ secrets.HANGAR_TOKEN }}
-          versions: ${{ needs.prepare.outputs.versions }}
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+          path: release-notes
+      - name: Publish to Hangar
+        env:
+          HANGAR_TOKEN: ${{ secrets.HANGAR_TOKEN }}
+        run: >
+          ./gradlew publishHangar
+          -PreleaseTag="${{ github.event.release.tag_name }}"
+          -PreleaseUrl="${{ github.event.release.html_url }}"
+          -PsupportedVersions='${{ needs.prepare.outputs.versions }}'
+          -PreleaseNotesFile="$PWD/release-notes/release-notes.md"
 
   modrinth-core:
     needs: prepare
@@ -80,10 +137,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-jars
-          path: release-jars
       - uses: ./.github/actions/publish-modrinth
         with:
           token: ${{ secrets.MODRINTH_TOKEN }}
@@ -91,6 +144,7 @@ jobs:
           module: EssentialsX
           project: hXiIvTyT
           optional: '["Vebnzrzj"]'
+          requires: '[]'
 
   modrinth-modules:
     needs: [prepare, modrinth-core]
@@ -109,10 +163,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-jars
-          path: release-jars
       - uses: ./.github/actions/publish-modrinth
         with:
           token: ${{ secrets.MODRINTH_TOKEN }}
@@ -120,7 +170,7 @@ jobs:
           module: ${{ matrix.module }}
           project: ${{ matrix.project }}
           optional: ${{ matrix.optional }}
-          requires-core: 'true'
+          requires: '["hXiIvTyT"]'
 
   modrinth-discord:
     needs: [prepare, modrinth-core]
@@ -129,10 +179,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-jars
-          path: release-jars
       - uses: ./.github/actions/publish-modrinth
         with:
           token: ${{ secrets.MODRINTH_TOKEN }}
@@ -140,7 +186,7 @@ jobs:
           module: EssentialsXDiscord
           project: Vem8mYeH
           optional: '["lKEzGugV"]'
-          requires-core: 'true'
+          requires: '["hXiIvTyT"]'
 
   modrinth-discord-link:
     needs: [prepare, modrinth-discord]
@@ -149,15 +195,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-jars
-          path: release-jars
       - uses: ./.github/actions/publish-modrinth
         with:
           token: ${{ secrets.MODRINTH_TOKEN }}
           versions: ${{ needs.prepare.outputs.versions }}
           module: EssentialsXDiscordLink
           project: cj1AijZw
-          requires-core: 'true'
-          requires-discord: 'true'
+          optional: '[]'
+          requires: '["hXiIvTyT","Vem8mYeH"]'
