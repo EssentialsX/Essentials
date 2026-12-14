@@ -66,7 +66,6 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
-import org.bukkit.event.server.PluginEnableEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -77,7 +76,6 @@ import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.text.NumberFormat;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -166,13 +164,9 @@ public class EssentialsPlayerListener implements Listener {
         }
 
         if (isPaperCommandSendEvent()) {
-            final CommandSendFilter filter = new CommandSendFilter();
-            ess.getServer().getPluginManager().registerEvents(filter, ess);
-            ess.getServer().getPluginManager().registerEvents(new PaperCommandSendListenerProvider(filter), ess);
+            ess.getServer().getPluginManager().registerEvents(new PaperCommandSendListenerProvider(new CommandSendFilter()), ess);
         } else if (isCommandSendEvent()) {
-            final CommandSendFilter filter = new CommandSendFilter();
-            ess.getServer().getPluginManager().registerEvents(filter, ess);
-            ess.getServer().getPluginManager().registerEvents(new BukkitCommandSendListenerProvider(filter), ess);
+            ess.getServer().getPluginManager().registerEvents(new BukkitCommandSendListenerProvider(new CommandSendFilter()), ess);
         }
 
         if (VersionUtil.isPaper() && VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_21_8_R01)) {
@@ -1252,19 +1246,32 @@ public class EssentialsPlayerListener implements Listener {
         }
     }
 
-    final class CommandSendFilter implements CommandSendListenerProvider.Filter, Listener {
-        // Every label an EssentialsX plugin.yml command can be registered under. Replaced (never mutated) on the
-        // server thread and read from async command send events.
-        private volatile Set<String> essentialsCommandLabels;
+    private final class CommandSendFilter implements CommandSendListenerProvider.Filter {
+        private final Set<String> essentialsLabels = new HashSet<>();
 
-        CommandSendFilter() {
-            updateEssentialsCommandLabels();
-        }
+        private CommandSendFilter() {
+            for (final Plugin plugin : ess.getServer().getPluginManager().getPlugins()) {
+                if (!isEssentialsPlugin(plugin)) {
+                    continue;
+                }
 
-        @EventHandler(priority = EventPriority.MONITOR)
-        public void onPluginEnable(final PluginEnableEvent event) {
-            if (isEssentialsPlugin(event.getPlugin())) {
-                updateEssentialsCommandLabels();
+                final String prefix = plugin.getName().toLowerCase(Locale.ENGLISH).trim() + ":";
+                for (final Map.Entry<String, Map<String, Object>> command : plugin.getDescription().getCommands().entrySet()) {
+                    final List<Object> labels = new ArrayList<>();
+                    labels.add(command.getKey());
+                    final Object aliases = command.getValue() == null ? null : command.getValue().get("aliases");
+                    if (aliases instanceof List) {
+                        labels.addAll((List<?>) aliases);
+                    } else if (aliases != null) {
+                        labels.add(aliases);
+                    }
+
+                    for (final Object label : labels) {
+                        final String lowerLabel = label.toString().toLowerCase(Locale.ENGLISH).trim();
+                        essentialsLabels.add(lowerLabel);
+                        essentialsLabels.add(prefix + lowerLabel);
+                    }
+                }
             }
         }
 
@@ -1275,20 +1282,12 @@ public class EssentialsPlayerListener implements Listener {
             ess.getPermissionsHandler().invalidatePermissionCache(player.getUniqueId());
 
             final User user = ess.getUser(player);
-            final Set<String> labels = essentialsCommandLabels;
             final Set<PluginCommand> checked = new HashSet<>();
             final Set<PluginCommand> toRemove = new HashSet<>();
 
             return label -> {
-                // Labels no EssentialsX plugin declares can't resolve to one of our commands, so skip the command map
-                // lookup for them. On modern Paper, looking up a non-Bukkit command wraps its Brigadier node in a new
-                // Bukkit command (including building its usage string) on every call.
-                if (!labels.contains(label)) {
-                    return false;
-                }
-
-                final PluginCommand command = getEssentialsCommand(label);
-                if (command != null) {
+                if (essentialsLabels.contains(label) && isEssentialsCommand(label)) {
+                    final PluginCommand command = ess.getServer().getPluginCommand(label);
                     if (!checked.contains(command)) {
                         checked.add(command);
                         if (!user.isAuthorized(command.getName().equals("r") ? "essentials.msg" : "essentials." + command.getName())) {
@@ -1302,58 +1301,21 @@ public class EssentialsPlayerListener implements Listener {
         }
 
         /**
-         * Returns the command registered under the given label if all of the following are true, otherwise null:
+         * Returns true if all of the following are true:
          * - The command is a plugin command
          * - The plugin command is from an official EssentialsX plugin or addon
          * - There is no known alternative OR the alternative is overridden by Essentials
          */
-        private PluginCommand getEssentialsCommand(final String label) {
+        private boolean isEssentialsCommand(final String label) {
             final PluginCommand command = ess.getServer().getPluginCommand(label);
 
-            if (command != null
+            return command != null
                     && isEssentialsPlugin(command.getPlugin())
-                    && (ess.getSettings().isCommandOverridden(label) || ess.getAlternativeCommandsHandler().getAlternative(label) == null)) {
-                return command;
-            }
-            return null;
+                    && (ess.getSettings().isCommandOverridden(label) || ess.getAlternativeCommandsHandler().getAlternative(label) == null);
         }
 
         private boolean isEssentialsPlugin(final Plugin plugin) {
             return plugin == ess || plugin.getClass().getName().startsWith("com.earth2me.essentials") || plugin.getClass().getName().startsWith("net.essentialsx");
-        }
-
-        /**
-         * Collects the name and aliases of every command declared by an EssentialsX plugin, both on their own and
-         * prefixed with the plugin's namespace, matching how the server registers plugin.yml commands.
-         */
-        private void updateEssentialsCommandLabels() {
-            final Set<String> labels = new HashSet<>();
-            for (final Plugin plugin : ess.getServer().getPluginManager().getPlugins()) {
-                if (!isEssentialsPlugin(plugin)) {
-                    continue;
-                }
-
-                final String namespace = plugin.getDescription().getName().toLowerCase(Locale.ROOT).trim();
-                for (final Map.Entry<String, Map<String, Object>> command : plugin.getDescription().getCommands().entrySet()) {
-                    addCommandLabel(labels, namespace, command.getKey());
-
-                    final Object aliases = command.getValue() == null ? null : command.getValue().get("aliases");
-                    if (aliases instanceof Iterable) {
-                        for (final Object alias : (Iterable<?>) aliases) {
-                            addCommandLabel(labels, namespace, alias.toString());
-                        }
-                    } else if (aliases != null) {
-                        addCommandLabel(labels, namespace, aliases.toString());
-                    }
-                }
-            }
-            essentialsCommandLabels = Collections.unmodifiableSet(labels);
-        }
-
-        private void addCommandLabel(final Set<String> labels, final String namespace, final String label) {
-            final String lowerLabel = label.toLowerCase(Locale.ROOT).trim();
-            labels.add(lowerLabel);
-            labels.add(namespace + ":" + lowerLabel);
         }
     }
 }
