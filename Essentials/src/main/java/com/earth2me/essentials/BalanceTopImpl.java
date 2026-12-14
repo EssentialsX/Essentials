@@ -7,7 +7,6 @@ import org.bukkit.plugin.ServicePriority;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,28 +51,19 @@ public class BalanceTopImpl implements BalanceTop {
                 }
             }
         }
-        topCache = sortEntries(entries, ess.getSettings().getBaltopEntryLimit());
+        final LinkedHashMap<UUID, Entry> sortedMap = new LinkedHashMap<>();
+        entries.sort((entry1, entry2) -> entry2.getBalance().compareTo(entry1.getBalance()));
+        final int entryLimit = ess.getSettings().getBaltopEntryLimit();
+        final int limit = entryLimit == -1 ? entries.size() : Math.min(entryLimit, entries.size());
+        for (int i = 0; i < limit; i++) {
+            final Entry entry = entries.get(i);
+            sortedMap.put(entry.getUuid(), entry);
+        }
+        topCache = sortedMap;
         balanceTopTotal = newTotal;
         cacheAge = System.currentTimeMillis();
         cacheLock.complete(null);
         cacheLock = null;
-    }
-
-    /**
-     * Sorts the given entries from highest to lowest balance, keeping entries with equal balances in their original
-     * order, and returns at most {@code entryLimit} of them ({@code -1} for no limit).
-     */
-    static LinkedHashMap<UUID, Entry> sortEntries(final List<Entry> entries, final int entryLimit) {
-        final LinkedHashMap<UUID, Entry> sortedMap = new LinkedHashMap<>();
-        entries.sort((entry1, entry2) -> entry2.getBalance().compareTo(entry1.getBalance()));
-        final int limit = entryLimit == -1 ? entries.size() : Math.min(entryLimit, entries.size());
-        // Iterate rather than using indexed access, which is linear per call on some lists (e.g. LinkedList).
-        final Iterator<Entry> iterator = entries.iterator();
-        for (int i = 0; i < limit; i++) {
-            final Entry entry = iterator.next();
-            sortedMap.put(entry.getUuid(), entry);
-        }
-        return sortedMap;
     }
 
     @Override
