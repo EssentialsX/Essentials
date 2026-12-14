@@ -14,6 +14,7 @@ import net.essentialsx.api.v2.events.TeleportWarmupCancelledEvent.CancelReason;
 public class AsyncTimedTeleport implements Runnable {
     private static final double MOVE_CONSTANT = 0.3;
     private final IUser teleportOwner;
+    private final IUser timer_teleporter;
     private final IEssentials ess;
     private final AsyncTeleport teleport;
     private final UUID timer_teleportee;
@@ -35,11 +36,12 @@ public class AsyncTimedTeleport implements Runnable {
     private double timer_health;
 
     AsyncTimedTeleport(final IUser user, final IEssentials ess, final AsyncTeleport teleport, final long delay, final IUser teleportUser, final ITarget target, final Trade chargeFor, final TeleportCause cause, final boolean respawn) {
-        this(user, ess, teleport, delay, null, teleportUser, target, chargeFor, cause, respawn);
+        this(user, ess, teleport, delay, null, user, teleportUser, target, chargeFor, cause, respawn);
     }
 
-    AsyncTimedTeleport(final IUser user, final IEssentials ess, final AsyncTeleport teleport, final long delay, final CompletableFuture<Boolean> future, final IUser teleportUser, final ITarget target, final Trade chargeFor, final TeleportCause cause, final boolean respawn) {
+    AsyncTimedTeleport(final IUser user, final IEssentials ess, final AsyncTeleport teleport, final long delay, final CompletableFuture<Boolean> future, final IUser teleporter, final IUser teleportUser, final ITarget target, final Trade chargeFor, final TeleportCause cause, final boolean respawn) {
         this.teleportOwner = user;
+        this.timer_teleporter = teleporter;
         this.ess = ess;
         this.teleport = teleport;
         this.timer_started = System.currentTimeMillis();
@@ -123,8 +125,7 @@ public class AsyncTimedTeleport implements Runnable {
                         if (timer_respawn) {
                             teleport.respawnNow(teleportUser, timer_cause, parentFuture);
                         } else {
-                            // teleportOwner started the warmup (e.g. the /tphere sender), report it as the teleporter
-                            teleport.nowAsync(teleportOwner, teleportUser, timer_teleportTarget, timer_cause, parentFuture);
+                            teleport.nowAsync(timer_teleporter, teleportUser, timer_teleportTarget, timer_cause, parentFuture);
                         }
                         parentFuture.thenAccept(success -> {
                             if (timer_chargeFor != null) {
