@@ -204,15 +204,16 @@ public class AsyncTeleport implements IAsyncTeleport {
         }
         PaperLib.getChunkAtAsync(targetLoc.getWorld(), targetLoc.getBlockX() >> 4, targetLoc.getBlockZ() >> 4, true, true).thenAccept(chunk -> {
             Location loc = targetLoc;
+            final CompletableFuture<Boolean> result;
             if (LocationUtil.isBlockUnsafeForUser(ess, teleportee, chunk.getWorld(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ())) {
                 if (ess.getSettings().isTeleportSafetyEnabled()) {
                     if (ess.getSettings().isForceDisableTeleportSafety()) {
                         //The chunk we're teleporting to is 100% going to be loaded here, no need to teleport async.
-                        teleportee.getBase().teleport(loc, cause);
+                        result = CompletableFuture.completedFuture(teleportee.getBase().teleport(loc, cause));
                     } else {
                         try {
                             //There's a chance the safer location is outside the loaded chunk so still teleport async here.
-                            PaperLib.teleportAsync(teleportee.getBase(), LocationUtil.getSafeDestination(ess, teleportee, loc), cause);
+                            result = PaperLib.teleportAsync(teleportee.getBase(), LocationUtil.getSafeDestination(ess, teleportee, loc), cause);
                         } catch (final Exception e) {
                             future.completeExceptionally(e);
                             return;
@@ -225,16 +226,23 @@ public class AsyncTeleport implements IAsyncTeleport {
             } else {
                 if (ess.getSettings().isForceDisableTeleportSafety()) {
                     //The chunk we're teleporting to is 100% going to be loaded here, no need to teleport async.
-                    teleportee.getBase().teleport(loc, cause);
+                    result = CompletableFuture.completedFuture(teleportee.getBase().teleport(loc, cause));
                 } else {
                     if (ess.getSettings().isTeleportToCenterLocation()) {
                         loc = LocationUtil.getRoundedDestination(loc);
                     }
                     //There's a *small* chance the rounded destination produces a location outside the loaded chunk so still teleport async here.
-                    PaperLib.teleportAsync(teleportee.getBase(), loc, cause);
+                    result = PaperLib.teleportAsync(teleportee.getBase(), loc, cause);
                 }
             }
-            future.complete(true);
+            // false if another plugin cancelled the teleport
+            result.whenComplete((success, th) -> {
+                if (th != null) {
+                    future.completeExceptionally(th);
+                } else {
+                    future.complete(success);
+                }
+            });
         }).exceptionally(th -> {
             future.completeExceptionally(th);
             return null;
@@ -304,14 +312,8 @@ public class AsyncTeleport implements IAsyncTeleport {
                 future.complete(false);
                 return;
             }
+            chargeOnSuccess(cashCharge, teleportOwner, future);
             nowAsync(teleportee, target, cause, future);
-            if (cashCharge != null) {
-                cashCharge.charge(teleportOwner, future);
-                if (future.isCompletedExceptionally()) {
-                    return;
-                }
-            }
-            future.complete(true);
             return;
         }
 
@@ -359,14 +361,8 @@ public class AsyncTeleport implements IAsyncTeleport {
                 return;
             }
 
+            chargeOnSuccess(cashCharge, teleporter, future);
             nowAsync(teleporter, teleportee, target, cause, future);
-            if (teleporter != null && cashCharge != null) {
-                cashCharge.charge(teleporter, future);
-                if (future.isCompletedExceptionally()) {
-                    return;
-                }
-            }
-            future.complete(true);
             return;
         }
 
@@ -400,11 +396,8 @@ public class AsyncTeleport implements IAsyncTeleport {
             if (cooldown(false, future)) {
                 return;
             }
+            chargeOnSuccess(chargeFor, teleportOwner, future);
             respawnNow(teleportOwner, cause, future);
-            if (chargeFor != null) {
-                chargeFor.charge(teleportOwner, future);
-            }
-            future.complete(true);
             return;
         }
 
@@ -493,6 +486,25 @@ public class AsyncTeleport implements IAsyncTeleport {
             timedTeleport.cancelTimer(notifyUser);
             timedTeleport = null;
         }
+    }
+
+    /**
+     * Charges {@code payer} once {@code future} completes successfully, so failed or cancelled teleports are free.
+     */
+    void chargeOnSuccess(final Trade charge, final IUser payer, final CompletableFuture<Boolean> future) {
+        if (charge == null || payer == null) {
+            return;
+        }
+        future.thenAccept(success -> {
+            if (!success) {
+                return;
+            }
+            try {
+                charge.charge(payer);
+            } catch (final ChargeException e) {
+                ess.showError(payer.getSource(), e, "\\ teleport");
+            }
+        });
     }
 
     private void initTimer(final long delay, final IUser teleporter, final IUser teleportUser, final ITarget target, final Trade chargeFor, final TeleportCause cause, final boolean respawn, CompletableFuture<Boolean> future) {
