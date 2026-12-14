@@ -1311,7 +1311,7 @@ public class EssentialsPlayerListener implements Listener {
 
             return command != null
                     && isEssentialsPlugin(command.getPlugin())
-                    && (ess.getSettings().isCommandOverridden(label) || ess.getAlternativeCommandsHandler().getAlternative(label) == null);
+                    && (ess.getAlternativeCommandsHandler().getAlternative(label) == null || ess.getSettings().isCommandOverridden(label));
         }
 
         private boolean isEssentialsPlugin(final Plugin plugin) {
