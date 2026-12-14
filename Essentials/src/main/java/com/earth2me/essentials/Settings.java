@@ -78,6 +78,7 @@ public class Settings implements net.ess3.api.ISettings {
     private Map<String, BigDecimal> commandCosts;
     private Set<String> socialSpyCommands = new HashSet<>();
     private Set<String> muteCommands = new HashSet<>();
+    private Set<String> preventedSpawns = Collections.emptySet();
     private String nicknamePrefix = "~";
     private String operatorColor = null;
     private List<Material> itemSpawnBl = new ArrayList<>();
@@ -932,6 +933,7 @@ public class Settings implements net.ess3.api.ISettings {
         customNewUsernameMessage = _getCustomNewUsernameMessage();
         isCustomNewUsernameMessage = !customNewUsernameMessage.equals("none");
         muteCommands = _getMuteCommands();
+        preventedSpawns = _getPreventedSpawns();
         spawnOnJoinGroups = _getSpawnOnJoinGroups();
         commandCooldowns = _getCommandCooldowns();
         npcsInBalanceRanking = _isNpcsInBalanceRanking();
@@ -1111,9 +1113,19 @@ public class Settings implements net.ess3.api.ISettings {
         return economyDisabled;
     }
 
+    private Set<String> _getPreventedSpawns() {
+        final Set<String> prevented = new HashSet<>();
+        for (final Map.Entry<String, CommentedConfigurationNode> entry : ConfigurateUtil.getMap(config.getSection("protect.prevent.spawn")).entrySet()) {
+            if (entry.getValue().getBoolean(false)) {
+                prevented.add(entry.getKey());
+            }
+        }
+        return prevented;
+    }
+
     @Override
     public boolean getProtectPreventSpawn(final String creatureName) {
-        return config.getBoolean("protect.prevent.spawn." + creatureName, false);
+        return preventedSpawns.contains(creatureName);
     }
 
     @Override
