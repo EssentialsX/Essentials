@@ -70,6 +70,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.plugin.Plugin;
 
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -193,22 +194,7 @@ public class EssentialsPlayerListener implements Listener {
         final User user = ess.getUser(event.getPlayer());
         if (user.isMuted()) {
             event.setCancelled(true);
-
-            final String dateDiff = user.getMuteTimeout() > 0 ? DateUtil.formatDateDiff(user.getMuteTimeout()) : null;
-            if (dateDiff == null) {
-                if (user.hasMuteReason()) {
-                    user.sendTl("voiceSilencedReason", user.getMuteReason());
-                } else {
-                    user.sendTl("voiceSilenced");
-                }
-            } else {
-                if (user.hasMuteReason()) {
-                    user.sendTl("voiceSilencedReasonTime", dateDiff, user.getMuteReason());
-                } else {
-                    user.sendTl("voiceSilencedTime", dateDiff);
-                }
-            }
-
+            user.notifyMuted();
             ess.getLogger().info(ess.getAdventureFacet().miniToLegacy(tlLiteral("mutedUserSpeaks", user.getName(), event.getMessage())));
         }
         try {
@@ -423,6 +409,12 @@ public class EssentialsPlayerListener implements Listener {
 
         final boolean newUsername = lastAccountName != null && !lastAccountName.equals(user.getBase().getName());
 
+        // A null last account name means EssentialsX has never recorded this player before, i.e. it's their first join.
+        // We rely on EssentialsX's own user data here rather than Player#hasPlayedBefore(), which is unreliable on modern
+        // server platforms that persist player data during the login/configuration phase.
+        // See https://github.com/EssentialsX/Essentials/issues/6466, https://github.com/EssentialsX/Essentials/issues/6464
+        final boolean firstJoin = lastAccountName == null;
+
         // If the Minecraft account name changed, reset the nickname so the old one doesn't persist
         if (ess.getSettings().isResetNickOnNameChange() && newUsername && user.getNickname() != null) {
             user.setNickname(null);
@@ -478,7 +470,7 @@ public class EssentialsPlayerListener implements Listener {
             joinMessageConsumer.accept(effectiveMessage);
         }
 
-        ess.runTaskAsynchronously(() -> ess.getServer().getPluginManager().callEvent(new AsyncUserDataLoadEvent(user, effectiveMessage)));
+        ess.runTaskAsynchronously(() -> ess.getServer().getPluginManager().callEvent(new AsyncUserDataLoadEvent(user, effectiveMessage, firstJoin)));
 
         if (ess.getSettings().getMotdDelay() >= 0) {
             final int motdDelay = ess.getSettings().getMotdDelay() / 50;
@@ -825,20 +817,7 @@ public class EssentialsPlayerListener implements Listener {
         final User user = ess.getUser(player);
         if (user.isMuted() && (ess.getSettings().getMuteCommands().contains(cmd) || ess.getSettings().getMuteCommands().contains("*"))) {
             event.setCancelled(true);
-            final String dateDiff = user.getMuteTimeout() > 0 ? DateUtil.formatDateDiff(user.getMuteTimeout()) : null;
-            if (dateDiff == null) {
-                if (user.hasMuteReason()) {
-                    user.sendTl("voiceSilencedReason", user.getMuteReason());
-                } else {
-                    user.sendTl("voiceSilenced");
-                }
-            } else {
-                if (user.hasMuteReason()) {
-                    user.sendTl("voiceSilencedReasonTime", dateDiff, user.getMuteReason());
-                } else {
-                    user.sendTl("voiceSilencedTime", dateDiff);
-                }
-            }
+            user.notifyMuted();
             ess.getLogger().info(ess.getAdventureFacet().miniToLegacy(tlLiteral("mutedUserSpeaks", player.getName(), event.getMessage())));
             return;
         }
@@ -1268,6 +1247,34 @@ public class EssentialsPlayerListener implements Listener {
     }
 
     private final class CommandSendFilter implements CommandSendListenerProvider.Filter {
+        private final Set<String> essentialsLabels = new HashSet<>();
+
+        private CommandSendFilter() {
+            for (final Plugin plugin : ess.getServer().getPluginManager().getPlugins()) {
+                if (!isEssentialsPlugin(plugin)) {
+                    continue;
+                }
+
+                final String prefix = plugin.getName().toLowerCase(Locale.ENGLISH).trim() + ":";
+                for (final Map.Entry<String, Map<String, Object>> command : plugin.getDescription().getCommands().entrySet()) {
+                    final List<Object> labels = new ArrayList<>();
+                    labels.add(command.getKey());
+                    final Object aliases = command.getValue() == null ? null : command.getValue().get("aliases");
+                    if (aliases instanceof List) {
+                        labels.addAll((List<?>) aliases);
+                    } else if (aliases != null) {
+                        labels.add(aliases);
+                    }
+
+                    for (final Object label : labels) {
+                        final String lowerLabel = label.toString().toLowerCase(Locale.ENGLISH).trim();
+                        essentialsLabels.add(lowerLabel);
+                        essentialsLabels.add(prefix + lowerLabel);
+                    }
+                }
+            }
+        }
+
         @Override
         public Predicate<String> apply(Player player) {
             // There is no event for op status changes, but the command list is resent when
@@ -1279,7 +1286,7 @@ public class EssentialsPlayerListener implements Listener {
             final Set<PluginCommand> toRemove = new HashSet<>();
 
             return label -> {
-                if (isEssentialsCommand(label)) {
+                if (essentialsLabels.contains(label) && isEssentialsCommand(label)) {
                     final PluginCommand command = ess.getServer().getPluginCommand(label);
                     if (!checked.contains(command)) {
                         checked.add(command);
@@ -1303,8 +1310,12 @@ public class EssentialsPlayerListener implements Listener {
             final PluginCommand command = ess.getServer().getPluginCommand(label);
 
             return command != null
-                    && (command.getPlugin() == ess || command.getPlugin().getClass().getName().startsWith("com.earth2me.essentials") || command.getPlugin().getClass().getName().startsWith("net.essentialsx"))
-                    && (ess.getSettings().isCommandOverridden(label) || ess.getAlternativeCommandsHandler().getAlternative(label) == null);
+                    && isEssentialsPlugin(command.getPlugin())
+                    && (ess.getAlternativeCommandsHandler().getAlternative(label) == null || ess.getSettings().isCommandOverridden(label));
+        }
+
+        private boolean isEssentialsPlugin(final Plugin plugin) {
+            return plugin == ess || plugin.getClass().getName().startsWith("com.earth2me.essentials") || plugin.getClass().getName().startsWith("net.essentialsx");
         }
     }
 }
