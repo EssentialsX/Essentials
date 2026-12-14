@@ -51,6 +51,7 @@ public class Commandme extends EssentialsCommand {
         final World world = user.getWorld();
         final Location loc = user.getLocation();
         final Set<User> outList = new HashSet<>();
+        boolean heardByVisiblePlayer = false;
 
         for (final Player player : Bukkit.getOnlinePlayers()) {
             final User onlineUser = ess.getUser(player);
@@ -73,13 +74,16 @@ public class Commandme extends EssentialsCommand {
                     }
                 } else {
                     outList.add(onlineUser);
+                    if (!onlineUser.isHiddenFrom(user.getBase())) {
+                        heardByVisiblePlayer = true;
+                    }
                 }
             } else {
                 outList.add(onlineUser); // Add yourself to the list.
             }
         }
 
-        if (outList.size() < 2) {
+        if (!heardByVisiblePlayer) {
             user.sendTl("localNoOne");
         }
 
