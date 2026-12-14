@@ -113,7 +113,7 @@ public class AsyncTimedTeleport implements Runnable {
                         }
                     }
                     try {
-                        cancelTimer(false);
+                        cancelTimer(false, false);
                         teleportUser.sendTl("teleportationCommencing");
 
                         if (timer_chargeFor != null) {
@@ -148,6 +148,10 @@ public class AsyncTimedTeleport implements Runnable {
 
     //If we need to cancelTimer a pending teleportPlayer call this method
     void cancelTimer(final boolean notifyUser) {
+        cancelTimer(notifyUser, true);
+    }
+
+    private void cancelTimer(final boolean notifyUser, final boolean completeFuture) {
         if (timer_task == -1) {
             return;
         }
@@ -169,6 +173,9 @@ public class AsyncTimedTeleport implements Runnable {
             }
         } finally {
             timer_task = -1;
+            if (completeFuture) {
+                parentFuture.complete(false);
+            }
         }
     }
 }

@@ -169,6 +169,14 @@ public final class Potions {
             ALIASPOTIONS.put("nautilus", PotionEffectType.BREATH_OF_THE_NAUTILUS);
         } catch (final Throwable ignored) {
         }
+
+        // 26.4
+        try {
+            POTIONS.put("freezing", PotionEffectType.FREEZING);
+            ALIASPOTIONS.put("freeze", PotionEffectType.FREEZING);
+            ALIASPOTIONS.put("frozen", PotionEffectType.FREEZING);
+        } catch (final Throwable ignored) {
+        }
     }
 
     private Potions() {
