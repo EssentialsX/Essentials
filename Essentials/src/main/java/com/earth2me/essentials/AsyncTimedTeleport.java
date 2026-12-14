@@ -114,12 +114,14 @@ public class AsyncTimedTeleport implements Runnable {
                             teleportUser.sendTl("cooldownWithMessage", ex.getMessage());
                         }
                     }
+                    // whoever started the teleport pays, as on the instant path
+                    final IUser payer = timer_teleporter != null ? timer_teleporter : teleportOwner;
                     try {
                         cancelTimer(false, false);
                         teleportUser.sendTl("teleportationCommencing");
 
                         if (timer_chargeFor != null) {
-                            timer_chargeFor.isAffordableFor(teleportOwner);
+                            timer_chargeFor.isAffordableFor(payer);
                         }
 
                         if (timer_respawn) {
@@ -130,15 +132,15 @@ public class AsyncTimedTeleport implements Runnable {
                         parentFuture.thenAccept(success -> {
                             if (timer_chargeFor != null) {
                                 try {
-                                    timer_chargeFor.charge(teleportOwner);
+                                    timer_chargeFor.charge(payer);
                                 } catch (final ChargeException ex) {
-                                    ess.showError(teleportOwner.getSource(), ex, "\\ teleport");
+                                    ess.showError(payer.getSource(), ex, "\\ teleport");
                                 }
                             }
                         });
 
                     } catch (final Exception ex) {
-                        ess.showError(teleportOwner.getSource(), ex, "\\ teleport");
+                        ess.showError(payer.getSource(), ex, "\\ teleport");
                     }
                 }
             }
