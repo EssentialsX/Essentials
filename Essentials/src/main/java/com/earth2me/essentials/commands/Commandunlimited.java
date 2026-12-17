@@ -3,6 +3,7 @@ package com.earth2me.essentials.commands;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.craftbukkit.Inventories;
 import net.ess3.api.TranslatableException;
+import net.ess3.api.events.UnlimitedItemToggleEvent;
 import org.bukkit.Material;
 import org.bukkit.Server;
 import org.bukkit.inventory.ItemStack;
@@ -78,6 +79,12 @@ public class Commandunlimited extends EssentialsCommand {
             if (!Inventories.containsAtLeast(target.getBase(), stack, stack.getAmount())) {
                 Inventories.addItem(target.getBase(), stack);
             }
+        }
+
+        final UnlimitedItemToggleEvent event = new UnlimitedItemToggleEvent(target, user, stack.getType(), enableUnlimited);
+        ess.getServer().getPluginManager().callEvent(event);
+        if (event.isCancelled()) {
+            return;
         }
 
         if (user != target) {
