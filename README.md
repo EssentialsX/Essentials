@@ -18,7 +18,7 @@ The official upstream repository for the original Essentials project is at https
 EssentialsX is a continuation of the Essentials plugin suite, updated to support modern Minecraft and Spigot versions.
 
 It provides countless new features, performance enhancements and fixes that are not available in the original
-Essentials or Spigot-Essentials. [For more details, see the wiki.](https://essentialsx.net/wiki/Improvements.html)
+Essentials or Spigot-Essentials. [For more details, see the wiki.](https://essentialsx.net/wiki/improvements)
 
 If you're coming from the original Essentials plugin, EssentialsX is a drop-in replacement for Essentials. It does,
 however, have some new requirements:
@@ -26,7 +26,7 @@ however, have some new requirements:
 * **EssentialsX requires CraftBukkit, Spigot or Paper to run.** Other server software may work, but these are not tested
   by the team and we may not be able to help with any issues that occur.
 * **EssentialsX currently supports Minecraft versions 1.8.8, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 
-  1.16.5, 1.17.1, 1.18.2, 1.19.4, 1.20.6, 1.21.11, 26.1.2, and 26.2.**
+  1.16.5, 1.17.1, 1.18.2, 1.19.4, 1.20.6, 1.21.11, 26.1.2, 26.2, 26.3, and 26.4.1.**
 * **EssentialsX currently requires Java 8 or higher.** We recommend using the latest Java version supported by your
   server software.
 * **EssentialsX requires [Vault](http://dev.bukkit.org/bukkit-plugins/vault/) to enable using chat prefix/suffixes and
@@ -85,7 +85,7 @@ From `2.19.0` onwards, EssentialsX uses the `net.essentialsx` group ID.
 When updating your plugin, make sure you use the correct group ID.
 
 You can find more information, including Maven and Gradle examples, at the
-[wiki](https://essentialsx.net/wiki/Common-Issues.html#how-do-i-add-essentialsx-as-a-dependency).
+[wiki](https://essentialsx.net/wiki/faq#how-do-i-add-essentialsx-as-a-dependency).
 
 ## Support the EssentialsX project
 
@@ -119,5 +119,5 @@ See [CONTRIBUTING.md](https://github.com/EssentialsX/Essentials/blob/2.x/CONTRIB
   and ["bug: unconfirmed"](https://github.com/EssentialsX/Essentials/issues?q=is%3Aissue+is%3Aopen+sort%3Aupdated-desc+label%3A%22bug%3A+unconfirmed%22)
   issues, where you can find issues that need extra testing and investigation.
 * Do you want to help others set up EssentialsX? You can contribute to the
-  [EssentialsX docs](https://github.com/EssentialsX/wiki). You can also join the
+  [EssentialsX website and docs](https://github.com/EssentialsX/website-next). You can also join the
   [MOSS Discord community](https://discord.gg/casfFyh) and provide direct community support to other EssentialsX users.
