@@ -1,0 +1,56 @@
+name: Publish a Modrinth version
+description: Upload one GitHub release asset to its Modrinth project using the publishModrinth Gradle task. Requires the release tag to be checked out.
+inputs:
+  token:
+    required: true
+    description: Modrinth version creation token.
+  versions:
+    required: true
+    description: JSON array of supported Minecraft versions.
+  module:
+    required: true
+    description: Release asset prefix.
+  project:
+    required: true
+    description: Modrinth project ID.
+  optional:
+    default: '[]'
+    description: JSON array of optional dependency project IDs.
+  requires:
+    default: '[]'
+    description: JSON array of project IDs whose matching release version is a required dependency.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 25
+    - uses: gradle/actions/setup-gradle@v4
+    - uses: actions/download-artifact@v8
+      with:
+        name: release-jars
+        path: release-jars
+    - uses: actions/download-artifact@v8
+      with:
+        name: release-notes
+        path: release-notes
+    - name: Publish to Modrinth
+      shell: bash
+      env:
+        MODRINTH_TOKEN: ${{ inputs.token }}
+        MODULE: ${{ inputs.module }}
+        PROJECT: ${{ inputs.project }}
+        OPTIONAL: ${{ inputs.optional }}
+        REQUIRES: ${{ inputs.requires }}
+        VERSIONS: ${{ inputs.versions }}
+        TAG: ${{ github.event.release.tag_name }}
+      run: >
+        ./gradlew publishModrinth
+        -Pmodule="$MODULE"
+        -PmodrinthProject="$PROJECT"
+        -PoptionalProjects="$OPTIONAL"
+        -PrequiredProjects="$REQUIRES"
+        -PreleaseTag="$TAG"
+        -PsupportedVersions="$VERSIONS"
+        -PreleaseNotesFile="$PWD/release-notes/release-notes.md"
