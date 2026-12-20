@@ -61,7 +61,7 @@ public class Commandfireball extends EssentialsCommand {
             builder.put("windcharge", WindCharge.class);
         }
 
-        if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v26_4_R01)) {
+        if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v26_4_1_R01)) {
             builder.put("iceball", IceBall.class);
         }
 
