@@ -309,8 +309,15 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
             }
             value = preTransactionEvent.getAmount();
 
-            setMoney(getMoney().subtract(value), cause);
-            reciever.setMoney(reciever.getMoney().add(value), cause);
+            final BigDecimal balance = getMoney();
+            setMoney(balance.subtract(value), cause);
+            final BigDecimal debited = balance.subtract(getMoney());
+            try {
+                reciever.setMoney(reciever.getMoney().add(value), cause);
+            } catch (final MaxMoneyException ex) {
+                setMoney(getMoney().add(debited), UserBalanceUpdateEvent.Cause.UNKNOWN, false);
+                throw ex;
+            }
             sendTl("moneySentTo", AdventureUtil.parsed(NumberUtil.displayCurrency(value, ess)), reciever.getDisplayName());
             reciever.sendTl("moneyRecievedFrom", AdventureUtil.parsed(NumberUtil.displayCurrency(value, ess)), getDisplayName());
             final TransactionEvent transactionEvent = new TransactionEvent(this.getSource(), reciever, value);
@@ -643,6 +650,10 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
     }
 
     public void setMoney(final BigDecimal value, final UserBalanceUpdateEvent.Cause cause) throws MaxMoneyException {
+        setMoney(value, cause, true);
+    }
+
+    private void setMoney(final BigDecimal value, final UserBalanceUpdateEvent.Cause cause, final boolean throwError) throws MaxMoneyException {
         if (ess.getSettings().isEcoDisabled()) {
             if (ess.getSettings().isDebug()) {
                 ess.getLogger().info("Internal economy functions disabled, aborting balance change.");
@@ -655,11 +666,16 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         ess.getServer().getPluginManager().callEvent(updateEvent);
         final BigDecimal newBalance = updateEvent.getNewBalance();
 
+        if (throwError && newBalance.compareTo(oldBalance) > 0 && newBalance.compareTo(ess.getSettings().getMaxMoney()) > 0) {
+            throw new MaxMoneyException();
+        }
+
         final EconomyLayer layer = EconomyLayers.getSelectedLayer();
-        if (layer != null && (layer.hasAccount(getBase()) || layer.createPlayerAccount(getBase()))) {
+        final boolean external = layer != null && (layer.hasAccount(getBase()) || layer.createPlayerAccount(getBase()));
+        if (external) {
             layer.set(getBase(), newBalance);
         }
-        super.setMoney(newBalance, true);
+        super.setMoney(newBalance, throwError && !external);
         Trade.log("Update", "Set", "API", getName(), new Trade(newBalance, ess), null, null, null, newBalance, ess);
     }
 
