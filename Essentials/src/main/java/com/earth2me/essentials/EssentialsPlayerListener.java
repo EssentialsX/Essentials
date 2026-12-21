@@ -70,6 +70,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.plugin.Plugin;
 
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -297,6 +298,11 @@ public class EssentialsPlayerListener implements Listener {
         user.startTransaction();
         if (ess.getSettings().removeGodOnDisconnect() && user.isGodModeEnabled()) {
             user.setGodModeEnabled(false);
+        }
+        final GameMode quitGameMode = user.getBase().getGameMode();
+        if (user.isFlyModeEnabled() && !user.getBase().getAllowFlight()
+            && (quitGameMode == GameMode.SURVIVAL || quitGameMode == GameMode.ADVENTURE)) {
+            user.setFlyModeEnabled(false);
         }
         if (user.isVanished()) {
             user.setLeavingHidden(true);
@@ -1246,6 +1252,34 @@ public class EssentialsPlayerListener implements Listener {
     }
 
     private final class CommandSendFilter implements CommandSendListenerProvider.Filter {
+        private final Set<String> essentialsLabels = new HashSet<>();
+
+        private CommandSendFilter() {
+            for (final Plugin plugin : ess.getServer().getPluginManager().getPlugins()) {
+                if (!isEssentialsPlugin(plugin)) {
+                    continue;
+                }
+
+                final String prefix = plugin.getName().toLowerCase(Locale.ENGLISH).trim() + ":";
+                for (final Map.Entry<String, Map<String, Object>> command : plugin.getDescription().getCommands().entrySet()) {
+                    final List<Object> labels = new ArrayList<>();
+                    labels.add(command.getKey());
+                    final Object aliases = command.getValue() == null ? null : command.getValue().get("aliases");
+                    if (aliases instanceof List) {
+                        labels.addAll((List<?>) aliases);
+                    } else if (aliases != null) {
+                        labels.add(aliases);
+                    }
+
+                    for (final Object label : labels) {
+                        final String lowerLabel = label.toString().toLowerCase(Locale.ENGLISH).trim();
+                        essentialsLabels.add(lowerLabel);
+                        essentialsLabels.add(prefix + lowerLabel);
+                    }
+                }
+            }
+        }
+
         @Override
         public Predicate<String> apply(Player player) {
             // There is no event for op status changes, but the command list is resent when
@@ -1257,7 +1291,7 @@ public class EssentialsPlayerListener implements Listener {
             final Set<PluginCommand> toRemove = new HashSet<>();
 
             return label -> {
-                if (isEssentialsCommand(label)) {
+                if (essentialsLabels.contains(label) && isEssentialsCommand(label)) {
                     final PluginCommand command = ess.getServer().getPluginCommand(label);
                     if (!checked.contains(command)) {
                         checked.add(command);
@@ -1281,8 +1315,12 @@ public class EssentialsPlayerListener implements Listener {
             final PluginCommand command = ess.getServer().getPluginCommand(label);
 
             return command != null
-                    && (command.getPlugin() == ess || command.getPlugin().getClass().getName().startsWith("com.earth2me.essentials") || command.getPlugin().getClass().getName().startsWith("net.essentialsx"))
-                    && (ess.getSettings().isCommandOverridden(label) || ess.getAlternativeCommandsHandler().getAlternative(label) == null);
+                    && isEssentialsPlugin(command.getPlugin())
+                    && (ess.getAlternativeCommandsHandler().getAlternative(label) == null || ess.getSettings().isCommandOverridden(label));
+        }
+
+        private boolean isEssentialsPlugin(final Plugin plugin) {
+            return plugin == ess || plugin.getClass().getName().startsWith("com.earth2me.essentials") || plugin.getClass().getName().startsWith("net.essentialsx");
         }
     }
 }

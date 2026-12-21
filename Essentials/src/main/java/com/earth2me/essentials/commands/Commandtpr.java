@@ -69,7 +69,12 @@ public class Commandtpr extends EssentialsCommand {
                             target.sendTl("tprSuccessDone");
                         }
                     });
-                    target.getAsyncTeleport().teleport(location, charge, PlayerTeleportEvent.TeleportCause.COMMAND, future);
+                    if (target == user) {
+                        user.getAsyncTeleport().teleport(location, charge, PlayerTeleportEvent.TeleportCause.COMMAND, future);
+                    } else {
+                        // the sender pays, has the cooldown and is reported as the teleporter
+                        user.getAsyncTeleport().teleportPlayer(target, location, charge, PlayerTeleportEvent.TeleportCause.COMMAND, future);
+                    }
                 });
         throw new NoChargeException();
     }
