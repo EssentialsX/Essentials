@@ -4,6 +4,7 @@ import com.earth2me.essentials.CommandSource;
 import com.earth2me.essentials.IUser;
 import com.earth2me.essentials.User;
 import com.google.common.collect.ImmutableList;
+import net.ess3.api.events.GamemodeChangeEvent;
 import org.bukkit.GameMode;
 import org.bukkit.Server;
 
@@ -59,6 +60,12 @@ public class Commandgamemode extends EssentialsLoopCommand {
             return;
         }
 
+        final GamemodeChangeEvent event = new GamemodeChangeEvent(user, user, gameMode);
+        ess.getServer().getPluginManager().callEvent(event);
+        if (event.isCancelled()) {
+            return;
+        }
+
         user.getBase().setGameMode(gameMode);
         user.sendTl("gameMode", user.playerTl(user.getBase().getGameMode().toString().toLowerCase(Locale.ENGLISH)), user.getDisplayName());
     }
@@ -70,6 +77,12 @@ public class Commandgamemode extends EssentialsLoopCommand {
 
         if (sender.isPlayer() && isProhibitedChange(sender.getUser(), gameMode)) {
             sender.sendTl("cantGamemode", gameMode.name());
+            return;
+        }
+
+        final GamemodeChangeEvent event = new GamemodeChangeEvent(user, sender.isPlayer() ? ess.getUser(sender.getPlayer()) : null, gameMode);
+        ess.getServer().getPluginManager().callEvent(event);
+        if (event.isCancelled()) {
             return;
         }
 
