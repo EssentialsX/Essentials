@@ -706,6 +706,14 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return false;
     }
 
+    public boolean clearCommandCooldown(final Pattern pattern, final long expiry) {
+        if (getCooldownsList().removeIf(cooldown -> cooldown != null && !cooldown.isIncomplete() && cooldown.value() == expiry && cooldown.pattern().pattern().equals(pattern.pattern()))) {
+            save();
+            return true;
+        }
+        return false;
+    }
+
     public boolean isAcceptingPay() {
         return holder.acceptingPay();
     }

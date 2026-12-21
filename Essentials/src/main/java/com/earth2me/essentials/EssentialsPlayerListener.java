@@ -75,6 +75,7 @@ import org.bukkit.plugin.Plugin;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.text.NumberFormat;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
@@ -773,6 +774,7 @@ public class EssentialsPlayerListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerCommandPreprocess(final PlayerCommandPreprocessEvent event) {
+        ess.getUser(event.getPlayer()).setRandomTeleportCooldown(null);
         final String cmd = event.getMessage().split(" ")[0].replace("/", "").toLowerCase(Locale.ENGLISH);
         final int argStartIndex = event.getMessage().indexOf(" ");
         final String args = argStartIndex == -1 ? "" // No arguments present
@@ -881,6 +883,9 @@ public class EssentialsPlayerListener implements Listener {
                     }
                     final Date expiry = new Date(System.currentTimeMillis() + cooldownEntry.getValue());
                     user.addCommandCooldown(cooldownEntry.getKey(), expiry, ess.getSettings().isCommandCooldownPersistent(fullCommand));
+                    if (pluginCommand != null && pluginCommand.getName().equals("tpr")) {
+                        user.setRandomTeleportCooldown(new AbstractMap.SimpleImmutableEntry<>(cooldownEntry.getKey(), expiry.getTime()));
+                    }
                 }
             }
         }

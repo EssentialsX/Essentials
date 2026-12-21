@@ -53,6 +53,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
+import java.util.regex.Pattern;
 
 import static com.earth2me.essentials.I18n.tlLiteral;
 import static com.earth2me.essentials.I18n.tlLocale;
@@ -71,6 +72,7 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
 
     // User teleport variables
     private final transient LinkedHashMap<String, TpaRequest> teleportRequestQueue = new LinkedHashMap<>();
+    private transient Map.Entry<Pattern, Long> randomTeleportCooldown;
 
     // User properties
     private transient boolean vanished;
@@ -400,6 +402,14 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
     @Override
     public void setLogoutLocation() {
         setLogoutLocation(this.getLocation());
+    }
+
+    public Map.Entry<Pattern, Long> getRandomTeleportCooldown() {
+        return randomTeleportCooldown;
+    }
+
+    public void setRandomTeleportCooldown(final Map.Entry<Pattern, Long> randomTeleportCooldown) {
+        this.randomTeleportCooldown = randomTeleportCooldown;
     }
 
     @Override
