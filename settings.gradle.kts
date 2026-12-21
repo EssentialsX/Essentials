@@ -27,6 +27,13 @@ dependencyResolutionManagement {
 
 pluginManagement {
     includeBuild("build-logic")
+    repositories {
+        // Fork of modmuss50/mod-publish-plugin#115 (CurseForge Bukkit plugin support); switch back once released
+        maven("https://repo.srnyx.com/snapshots/") {
+            content { includeGroupByRegex("me\\.modmuss50(\\..+)?") }
+        }
+        gradlePluginPortal()
+    }
 }
 
 plugins {
