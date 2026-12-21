@@ -48,7 +48,13 @@ public class SignTrade extends EssentialsSign {
                 stored = getTrade(sign, 1, AmountType.TOTAL, true, true, ess);
                 subtractAmount(sign, 1, stored, ess, false);
 
-                final Map<Integer, ItemStack> withdraw = stored.pay(player, OverflowType.RETURN);
+                final Map<Integer, ItemStack> withdraw;
+                try {
+                    withdraw = stored.pay(player, OverflowType.RETURN);
+                } catch (final MaxMoneyException ex) {
+                    addAmount(sign, 1, stored, ess, false);
+                    throw ex;
+                }
 
                 if (withdraw == null) {
                     Trade.log("Sign", "Trade", "Withdraw", username, store, username, null, sign.getBlock().getLocation(), player.getMoney(), ess);
@@ -73,7 +79,15 @@ public class SignTrade extends EssentialsSign {
 
             addAmount(sign, 1, charge, ess, false);
             subtractAmount(sign, 2, trade, ess, false);
-            if (!trade.pay(player)) {
+            final boolean paid;
+            try {
+                paid = trade.pay(player);
+            } catch (final MaxMoneyException ex) {
+                subtractAmount(sign, 1, charge, ess, false);
+                addAmount(sign, 2, trade, ess, false);
+                throw ex;
+            }
+            if (!paid) {
                 subtractAmount(sign, 1, charge, ess, false);
                 addAmount(sign, 2, trade, ess, false);
                 throw new ChargeException("inventoryFull");

@@ -6,6 +6,7 @@ import com.earth2me.essentials.craftbukkit.Inventories;
 import com.earth2me.essentials.adventure.AdventureUtil;
 import com.earth2me.essentials.utils.NumberUtil;
 import com.google.common.collect.Lists;
+import net.ess3.api.MaxMoneyException;
 import net.ess3.api.TranslatableException;
 import net.ess3.api.events.UserBalanceUpdateEvent;
 import org.bukkit.ChatColor;
@@ -117,9 +118,14 @@ public class Commandsell extends EssentialsCommand {
             throw new IllegalStateException("Trying to remove more items than are available.");
         }
         Inventories.removeItemAmount(user.getBase(), ris, ris.getAmount());
+        try {
+            user.giveMoney(result, null, UserBalanceUpdateEvent.Cause.COMMAND_SELL);
+        } catch (final MaxMoneyException ex) {
+            new Trade(ris, ess).pay(user, Trade.OverflowType.DROP);
+            throw ex;
+        }
         user.getBase().updateInventory();
         Trade.log("Command", "Sell", "Item", user.getName(), new Trade(ris, ess), user.getName(), new Trade(result, ess), user.getLocation(), user.getMoney(), ess);
-        user.giveMoney(result, null, UserBalanceUpdateEvent.Cause.COMMAND_SELL);
         final String typeName = is.getType().toString().toLowerCase(Locale.ENGLISH);
         final AdventureUtil.ParsedPlaceholder worthDisplay = AdventureUtil.parsed(NumberUtil.displayCurrency(worth, ess));
         user.sendTl("itemSold", AdventureUtil.parsed(NumberUtil.displayCurrency(result, ess)), amount, typeName, worthDisplay);
