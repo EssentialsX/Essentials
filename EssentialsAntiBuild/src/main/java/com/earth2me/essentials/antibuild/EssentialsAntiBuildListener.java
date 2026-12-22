@@ -166,8 +166,14 @@ public class EssentialsAntiBuildListener implements Listener {
         return false;
     }
 
-    private boolean wouldBreakAnySign(final Block block) {
-        return wouldBreakAttachedSigns(block, signBlock -> true);
+    private boolean wouldBreakPistonProtectedSigns(final Block block) {
+        return wouldBreakAttachedSigns(block, this::isSignPistonProtected);
+    }
+
+    private boolean isSignPistonProtected(final Block signBlock) {
+        // Pistons have no player to check permissions against, so only the blacklists can protect a sign here
+        final Material signType = signBlock.getType();
+        return prot.checkProtectionItems(AntiBuildConfig.blacklist_piston, signType) || prot.checkProtectionItems(AntiBuildConfig.blacklist_break, signType);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -409,7 +415,7 @@ public class EssentialsAntiBuildListener implements Listener {
                 return;
             }
 
-            if (wouldBreakAnySign(block)) {
+            if (wouldBreakPistonProtectedSigns(block)) {
                 event.setCancelled(true);
                 return;
             }
@@ -427,7 +433,7 @@ public class EssentialsAntiBuildListener implements Listener {
                 return;
             }
 
-            if (wouldBreakAnySign(block)) {
+            if (wouldBreakPistonProtectedSigns(block)) {
                 event.setCancelled(true);
                 return;
             }
