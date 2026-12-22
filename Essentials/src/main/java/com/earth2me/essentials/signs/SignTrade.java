@@ -124,8 +124,15 @@ public class SignTrade extends EssentialsSign {
                     return true;
                 }
 
-                final Map<Integer, ItemStack> withdraw1 = stored1.pay(player, OverflowType.DROP);
-                final Map<Integer, ItemStack> withdraw2 = stored2.pay(player, OverflowType.DROP);
+                final Map<Integer, ItemStack> withdraw1;
+                final Map<Integer, ItemStack> withdraw2;
+                if (stored2.getMoney() != null) {
+                    withdraw2 = stored2.pay(player, OverflowType.DROP);
+                    withdraw1 = stored1.pay(player, OverflowType.DROP);
+                } else {
+                    withdraw1 = stored1.pay(player, OverflowType.DROP);
+                    withdraw2 = stored2.pay(player, OverflowType.DROP);
+                }
 
                 if (withdraw1 == null && withdraw2 == null) {
                     Trade.log("Sign", "Trade", "Break", signOwner.substring(2), stored2, username, stored1, sign.getBlock().getLocation(), player.getMoney(), ess);
