@@ -251,6 +251,10 @@ public class MetaItemStack {
     }
 
     public void addStringMeta(final CommandSource sender, final boolean allowUnsafe, final String string, final IEssentials ess) throws Exception {
+        if (parseNamespacedEnchantment(sender, allowUnsafe, string, ess)) {
+            return;
+        }
+
         final String[] split = splitPattern.split(string, 2);
         if (split.length < 1) {
             return;
@@ -644,16 +648,49 @@ public class MetaItemStack {
         }
     }
 
+    private boolean parseNamespacedEnchantment(final CommandSource sender, final boolean allowUnsafe, final String string, final IEssentials ess) throws Exception {
+        final int firstColon = string.indexOf(':');
+        if (firstColon <= 0) {
+            return false;
+        }
+
+        String enchantmentName = string;
+        String levelString = null;
+        final int lastColon = string.lastIndexOf(':');
+        if (lastColon > firstColon) {
+            final String suffix = string.substring(lastColon + 1);
+            if (NumberUtil.isInt(suffix)) {
+                enchantmentName = string.substring(0, lastColon);
+                levelString = suffix;
+            }
+        }
+        if (enchantmentName.indexOf(':') < 0) {
+            return false;
+        }
+
+        final Enchantment enchantment = Enchantments.getByName(enchantmentName);
+        if (enchantment == null) {
+            return false;
+        }
+        applyEnchantment(sender, allowUnsafe, enchantment, levelString, ess);
+        return true;
+    }
+
     private boolean parseEnchantmentStrings(final CommandSource sender, final boolean allowUnsafe, final String[] split, final IEssentials ess) throws Exception {
         final Enchantment enchantment = Enchantments.getByName(split[0]);
         if (enchantment == null) {
             return false;
         }
+        applyEnchantment(sender, allowUnsafe, enchantment, split.length > 1 ? split[1] : null, ess);
+        return true;
+    }
+
+    private void applyEnchantment(final CommandSource sender, final boolean allowUnsafe, final Enchantment enchantment, final String levelString, final IEssentials ess) throws Exception {
         if (hasMetaPermission(sender, "enchantments." + Enchantments.getRealName(enchantment), false, false, ess)) {
             int level = -1;
-            if (split.length > 1) {
+            if (levelString != null) {
                 try {
-                    level = Integer.parseInt(split[1]);
+                    level = Integer.parseInt(levelString);
                 } catch (final NumberFormatException ex) {
                     level = -1;
                 }
@@ -664,7 +701,6 @@ public class MetaItemStack {
             }
             addEnchantment(sender, allowUnsafe, enchantment, level);
         }
-        return true;
     }
 
     public void addEnchantment(final CommandSource sender, final boolean allowUnsafe, final Enchantment enchantment, final int level) throws Exception {
