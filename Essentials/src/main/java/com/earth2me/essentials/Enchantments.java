@@ -348,7 +348,8 @@ public final class Enchantments {
         }
 
         if (isFlat) { // 1.13+ only
-            return enchantment.getKey().getKey();
+            final NamespacedKey key = enchantment.getKey();
+            return "minecraft".equals(key.getNamespace()) ? key.getKey() : key.toString();
         }
         return enchantment.getName().toLowerCase(Locale.ENGLISH);
     }
@@ -358,28 +359,41 @@ public final class Enchantments {
             return null;
         }
         Enchantment enchantment = null;
+        String lookupName = name;
         if (isFlat) { // 1.13+ only
+            final String lowerName = name.toLowerCase(Locale.ENGLISH);
+            final int colon = lowerName.indexOf(':');
             try {
-                enchantment = Enchantment.getByKey(NamespacedKey.minecraft(name.toLowerCase()));
+                final NamespacedKey key = colon >= 0
+                        ? NamespacedKey.fromString(lowerName)
+                        : NamespacedKey.minecraft(lowerName);
+                if (key != null) {
+                    enchantment = Enchantment.getByKey(key);
+                }
             } catch (IllegalArgumentException ignored) {
                 // NamespacedKey throws IAE if key does not match regex
+            }
+            if (lowerName.startsWith("minecraft:")) {
+                lookupName = lowerName.substring(colon + 1);
+            } else {
+                lookupName = lowerName;
             }
         }
 
         if (enchantment == null) {
-            enchantment = Enchantment.getByName(name.toUpperCase());
+            enchantment = Enchantment.getByName(lookupName.toUpperCase(Locale.ENGLISH));
         }
         if (enchantment == null) {
-            enchantment = Enchantment.getByName(name.toLowerCase());
+            enchantment = Enchantment.getByName(lookupName.toLowerCase(Locale.ENGLISH));
         }
         if (enchantment == null) {
-            enchantment = Enchantment.getByName(name);
+            enchantment = Enchantment.getByName(lookupName);
         }
         if (enchantment == null) {
-            enchantment = ENCHANTMENTS.get(name.toLowerCase(Locale.ENGLISH));
+            enchantment = ENCHANTMENTS.get(lookupName.toLowerCase(Locale.ENGLISH));
         }
         if (enchantment == null) {
-            enchantment = ALIASENCHANTMENTS.get(name.toLowerCase(Locale.ENGLISH));
+            enchantment = ALIASENCHANTMENTS.get(lookupName.toLowerCase(Locale.ENGLISH));
         }
         return enchantment;
     }
