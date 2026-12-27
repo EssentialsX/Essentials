@@ -11,7 +11,9 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public class Commandtpr extends EssentialsCommand {
@@ -22,6 +24,8 @@ public class Commandtpr extends EssentialsCommand {
 
     @Override
     protected void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
+        final Map.Entry<Pattern, Long> commandCooldown = user.getRandomTeleportCooldown();
+        user.setRandomTeleportCooldown(null);
         final Trade charge = new Trade(this.getName(), ess);
         charge.isAffordableFor(user);
         final RandomTeleport randomTeleport = ess.getRandomTeleport();
@@ -69,6 +73,13 @@ public class Commandtpr extends EssentialsCommand {
                             target.sendTl("tprSuccessDone");
                         }
                     });
+                    if (commandCooldown != null) {
+                        future.whenComplete((success, th) -> {
+                            if (th != null || !success) {
+                                ess.scheduleSyncDelayedTask(() -> ess.getUser(user.getUUID()).clearCommandCooldown(commandCooldown.getKey(), commandCooldown.getValue()));
+                            }
+                        });
+                    }
                     if (target == user) {
                         user.getAsyncTeleport().teleport(location, charge, PlayerTeleportEvent.TeleportCause.COMMAND, future);
                     } else {
