@@ -46,11 +46,11 @@ public class SignTrade extends EssentialsSign {
             final Trade stored;
             try {
                 stored = getTrade(sign, 1, AmountType.TOTAL, true, true, ess);
-                subtractAmount(sign, 1, stored, ess, false);
-
+                subtractAmount(sign, 1, stored, ess, true);
                 final Map<Integer, ItemStack> withdraw = stored.pay(player, OverflowType.RETURN);
 
                 if (withdraw == null) {
+                    subtractAmount(sign, 1, stored, ess, false);
                     Trade.log("Sign", "Trade", "Withdraw", username, store, username, null, sign.getBlock().getLocation(), player.getMoney(), ess);
                 } else {
                     setAmount(sign, 1, BigDecimal.valueOf(withdraw.get(0).getAmount()), ess, false);
@@ -71,13 +71,11 @@ public class SignTrade extends EssentialsSign {
             addAmount(sign, 1, charge, ess, true);
             subtractAmount(sign, 2, trade, ess, true);
 
-            addAmount(sign, 1, charge, ess, false);
-            subtractAmount(sign, 2, trade, ess, false);
             if (!trade.pay(player)) {
-                subtractAmount(sign, 1, charge, ess, false);
-                addAmount(sign, 2, trade, ess, false);
                 throw new ChargeException("inventoryFull");
             }
+            addAmount(sign, 1, charge, ess, false);
+            subtractAmount(sign, 2, trade, ess, false);
             charge.charge(player);
             Trade.log("Sign", "Trade", "Interact", sign.getLine(3).substring(2), charge, username, trade, sign.getBlock().getLocation(), player.getMoney(), ess);
         }
@@ -124,28 +122,19 @@ public class SignTrade extends EssentialsSign {
                     return true;
                 }
 
-                final Map<Integer, ItemStack> withdraw1 = stored1.pay(player, OverflowType.DROP);
-                final Map<Integer, ItemStack> withdraw2 = stored2.pay(player, OverflowType.DROP);
+                // Pay money first since it can fail due to max-money
+                final boolean moneySecond = stored2.getType() == TradeType.MONEY;
+                (moneySecond ? stored2 : stored1).pay(player, OverflowType.DROP);
+                (moneySecond ? stored1 : stored2).pay(player, OverflowType.DROP);
 
-                if (withdraw1 == null && withdraw2 == null) {
-                    Trade.log("Sign", "Trade", "Break", signOwner.substring(2), stored2, username, stored1, sign.getBlock().getLocation(), player.getMoney(), ess);
-                    return true;
-                }
-
-                setAmount(sign, 1, BigDecimal.valueOf(withdraw1 == null ? 0L : withdraw1.get(0).getAmount()), ess, false);
-                Trade.log("Sign", "Trade", "Withdraw", signOwner.substring(2), stored1, username, withdraw1 == null ? null : new Trade(withdraw1.get(0), ess), sign.getBlock().getLocation(), player.getMoney(), ess);
-
-                setAmount(sign, 2, BigDecimal.valueOf(withdraw2 == null ? 0L : withdraw2.get(0).getAmount()), ess, false);
-                Trade.log("Sign", "Trade", "Withdraw", signOwner.substring(2), stored2, username, withdraw2 == null ? null : new Trade(withdraw2.get(0), ess), sign.getBlock().getLocation(), player.getMoney(), ess);
-
-                sign.updateSign();
+                Trade.log("Sign", "Trade", "Break", signOwner.substring(2), stored2, username, stored1, sign.getBlock().getLocation(), player.getMoney(), ess);
+                return true;
             } catch (final SignException e) {
                 if (player.isAuthorized("essentials.signs.trade.override")) {
                     return true;
                 }
                 throw e;
             }
-            return false;
         } else {
             return false;
         }

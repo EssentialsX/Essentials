@@ -218,7 +218,7 @@ public class EssentialsSign {
         }
     }
 
-    protected final boolean onSignBreak(final Block block, final Player player, final IEssentials ess) throws MaxMoneyException {
+    protected final boolean onSignBreak(final Block block, final Player player, final IEssentials ess) {
         final ISign sign = new BlockSign(block);
         final User user = ess.getUser(player);
         try {
@@ -233,7 +233,7 @@ public class EssentialsSign {
             }
 
             return onSignBreak(sign, user, getUsername(user), ess);
-        } catch (final SignException ex) {
+        } catch (final MaxMoneyException | SignException ex) {
             showError(ess, user.getSource(), ex, signName);
             return false;
         }

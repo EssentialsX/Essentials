@@ -309,8 +309,8 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
             }
             value = preTransactionEvent.getAmount();
 
-            setMoney(getMoney().subtract(value), cause);
             reciever.setMoney(reciever.getMoney().add(value), cause);
+            setMoney(getMoney().subtract(value), cause);
             sendTl("moneySentTo", AdventureUtil.parsed(NumberUtil.displayCurrency(value, ess)), reciever.getDisplayName());
             reciever.sendTl("moneyRecievedFrom", AdventureUtil.parsed(NumberUtil.displayCurrency(value, ess)), getDisplayName());
             final TransactionEvent transactionEvent = new TransactionEvent(this.getSource(), reciever, value);
@@ -655,11 +655,16 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         ess.getServer().getPluginManager().callEvent(updateEvent);
         final BigDecimal newBalance = updateEvent.getNewBalance();
 
+        // External balances can already be above max-money, so only reject increases
+        if (newBalance.compareTo(ess.getSettings().getMaxMoney()) > 0 && newBalance.compareTo(oldBalance) > 0) {
+            throw new MaxMoneyException();
+        }
+
         final EconomyLayer layer = EconomyLayers.getSelectedLayer();
         if (layer != null && (layer.hasAccount(getBase()) || layer.createPlayerAccount(getBase()))) {
             layer.set(getBase(), newBalance);
         }
-        super.setMoney(newBalance, true);
+        super.setMoney(newBalance, false);
         Trade.log("Update", "Set", "API", getName(), new Trade(newBalance, ess), null, null, null, newBalance, ess);
     }
 
