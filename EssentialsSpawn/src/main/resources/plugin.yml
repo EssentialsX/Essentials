@@ -16,6 +16,10 @@ commands:
     description: Teleports to the spawn point.
     usage: /<command> [player]
     aliases: [espawn]
+  spawnprotect:
+    description: Print or set the spawn protection.
+    usage: <command> [number]
+    aliases: [espawnprotect]
 permissions:
   essentials.spawn:
     description: Allows access to the /spawn command
@@ -23,6 +27,10 @@ permissions:
     description: Allows access to the /spawn command for other players
   essentials.setspawn:
     description: Allows access to the /setspawn command
+  essentials.spawnprotect:
+    description: Allows access to the /spawnprotect command
+  essentials.spawnprotect.set:
+    description: Allows a player to change the spawn protection.
   essentials.spawn-on-join.exempt:
     default: false
     description: Bypass spawn teleportation on join when spawn-on-join is true
