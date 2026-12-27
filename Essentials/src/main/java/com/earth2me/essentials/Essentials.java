@@ -22,6 +22,7 @@ import com.earth2me.essentials.adventure.AdventureUtil;
 import com.earth2me.essentials.adventure.ComponentHolder;
 import com.earth2me.essentials.adventure.PaperAdventureFacet;
 import com.earth2me.essentials.adventure.SpigotAdventureFacet;
+import com.earth2me.essentials.commands.Commandofflineplayers;
 import com.earth2me.essentials.commands.EssentialsCommand;
 import com.earth2me.essentials.commands.IEssentialsCommand;
 import com.earth2me.essentials.commands.NoChargeException;
@@ -601,6 +602,7 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
 
     @Override
     public void reload() {
+        invalidateOfflinePlayersCache();
         Trade.closeLog();
 
         for (final IConf iConf : confList) {
@@ -648,6 +650,13 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
         cmd.setEssentialsModule(module);
         commandMap.put(name, cmd);
         return cmd;
+    }
+
+    public void invalidateOfflinePlayersCache() {
+        final IEssentialsCommand command = commandMap.get("offlineplayers");
+        if (command instanceof Commandofflineplayers) {
+            ((Commandofflineplayers) command).invalidateCache();
+        }
     }
 
     public Map<String, IEssentialsCommand> getCommandMap() {
