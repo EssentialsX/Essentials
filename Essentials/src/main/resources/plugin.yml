@@ -245,7 +245,7 @@ commands:
     aliases: [iname, einame, eitemname, itemrename, irename, eitemrename, eirename]
   jailedplayers:
     description: List all jailed players.
-    usage: /<command>
+    usage: /<command> [page]
     aliases: [ejailedplayers, ejailed, ejp]
   jails:
     description: List all jails.
