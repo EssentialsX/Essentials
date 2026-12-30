@@ -12,7 +12,7 @@ import net.essentialsx.api.v2.events.TeleportWarmupCancelledEvent;
 import net.essentialsx.api.v2.events.TeleportWarmupCancelledEvent.CancelReason;
 
 public class AsyncTimedTeleport implements Runnable {
-    private static final double MOVE_CONSTANT = 0.3;
+    private static final double WARMUP_MOVE_TOLERANCE_SQUARED = 1.0E-4;
     private final IUser teleportOwner;
     private final IUser timer_teleporter;
     private final IEssentials ess;
@@ -21,12 +21,9 @@ public class AsyncTimedTeleport implements Runnable {
     private final long timer_started; // time this task was initiated
     private final long timer_delay; // how long to delay the teleportPlayer
     private final CompletableFuture<Boolean> parentFuture;
-    // note that I initially stored a clone of the location for reference, but...
-    // when comparing locations, I got incorrect mismatches (rounding errors, looked like)
-    // so, the X/Y/Z values are stored instead and rounded off
-    private final long timer_initX;
-    private final long timer_initY;
-    private final long timer_initZ;
+    private final double timer_initX;
+    private final double timer_initY;
+    private final double timer_initZ;
     private final ITarget timer_teleportTarget;
     private final boolean timer_respawn;
     private final boolean timer_canMove;
@@ -47,9 +44,9 @@ public class AsyncTimedTeleport implements Runnable {
         this.timer_started = System.currentTimeMillis();
         this.timer_delay = delay;
         this.timer_health = teleportUser.getBase().getHealth();
-        this.timer_initX = Math.round(teleportUser.getBase().getLocation().getX() * MOVE_CONSTANT);
-        this.timer_initY = Math.round(teleportUser.getBase().getLocation().getY() * MOVE_CONSTANT);
-        this.timer_initZ = Math.round(teleportUser.getBase().getLocation().getZ() * MOVE_CONSTANT);
+        this.timer_initX = teleportUser.getBase().getLocation().getX();
+        this.timer_initY = teleportUser.getBase().getLocation().getY();
+        this.timer_initZ = teleportUser.getBase().getLocation().getZ();
         this.timer_teleportee = teleportUser.getBase().getUniqueId();
         this.timer_teleportTarget = target;
         this.timer_chargeFor = chargeFor;
@@ -93,7 +90,7 @@ public class AsyncTimedTeleport implements Runnable {
             return;
         }
 
-        if (!timer_canMove && (Math.round(currLocation.getX() * MOVE_CONSTANT) != timer_initX || Math.round(currLocation.getY() * MOVE_CONSTANT) != timer_initY || Math.round(currLocation.getZ() * MOVE_CONSTANT) != timer_initZ || teleportUser.getBase().getHealth() < timer_health)) {
+        if (!timer_canMove && (hasMovedDuringWarmup(timer_initX, timer_initY, timer_initZ, currLocation) || teleportUser.getBase().getHealth() < timer_health)) {
             // user moved, cancelTimer teleportPlayer
             cancelTimer(true);
             return;
@@ -139,6 +136,13 @@ public class AsyncTimedTeleport implements Runnable {
         }
 
         ess.scheduleSyncDelayedTask(new DelayedTeleportTask());
+    }
+
+    static boolean hasMovedDuringWarmup(final double initX, final double initY, final double initZ, final Location current) {
+        final double deltaX = current.getX() - initX;
+        final double deltaY = current.getY() - initY;
+        final double deltaZ = current.getZ() - initZ;
+        return deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ > WARMUP_MOVE_TOLERANCE_SQUARED;
     }
 
     //If we need to cancelTimer a pending teleportPlayer call this method
