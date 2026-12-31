@@ -59,14 +59,16 @@ public class Commandmute extends EssentialsCommand {
             } catch (final Exception e) {
                 muteReason = getFinalArg(args, 1);
             }
-            final long maxMuteLength = ess.getSettings().getMaxMute() * 1000;
-            if (maxMuteLength > 0 && ((muteTimestamp - GregorianCalendar.getInstance().getTimeInMillis()) > maxMuteLength) && sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essentials.mute.unlimited")) {
-                sender.sendTl("oversizedMute");
-                throw new NoChargeException();
-            }
         }
 
         final boolean willMute = !isUnmute && ((args.length > 1) || !user.getMuted());
+        final long maxMuteLength = ess.getSettings().getMaxMute() * 1000;
+        // A mute without a duration is permanent, so it is also longer than the maximum.
+        final boolean tooLong = muteTimestamp == 0 || (muteTimestamp - GregorianCalendar.getInstance().getTimeInMillis()) > maxMuteLength;
+        if (willMute && maxMuteLength > 0 && tooLong && sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essentials.mute.unlimited")) {
+            sender.sendTl("oversizedMute");
+            throw new NoChargeException();
+        }
         final User controller = sender.isPlayer() ? ess.getUser(sender.getPlayer()) : null;
         final MuteStatusChangeEvent event = new MuteStatusChangeEvent(user, controller, willMute, muteTimestamp, muteReason);
         ess.getServer().getPluginManager().callEvent(event);
