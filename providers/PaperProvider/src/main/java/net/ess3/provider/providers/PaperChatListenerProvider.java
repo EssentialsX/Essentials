@@ -10,13 +10,14 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
 public abstract class PaperChatListenerProvider implements Listener {
     private final boolean formatParsing;
     private final LegacyComponentSerializer serializer;
-    private final Map<AsyncChatEvent, PaperChatEvent> eventMap = new IdentityHashMap<>();
+    private final Map<AsyncChatEvent, PaperChatEvent> eventMap = Collections.synchronizedMap(new IdentityHashMap<>());
 
     public PaperChatListenerProvider() {
         this(true);
