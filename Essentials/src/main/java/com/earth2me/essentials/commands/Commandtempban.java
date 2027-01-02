@@ -36,7 +36,7 @@ public class Commandtempban extends EssentialsCommand {
         }
         final String time = getFinalArg(args, 1);
         final long banTimestamp = DateUtil.parseDateDiff(time, true);
-        String banReason = FormatUtil.replaceFormat(DateUtil.removeTimePattern(time));
+        String banReason = FormatUtil.replaceFormat(DateUtil.removeTimePattern(time).replace("\\n", "\n").replace("|", "\n"));
 
         final long maxBanLength = ess.getSettings().getMaxTempban() * 1000;
         if (maxBanLength > 0 && ((banTimestamp - GregorianCalendar.getInstance().getTimeInMillis()) > maxBanLength) && sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essentials.tempban.unlimited")) {
