@@ -42,16 +42,16 @@ public class SignTime extends EssentialsSign {
         final String timeString = sign.getLine(1);
         long time = player.getWorld().getTime();
         time -= time % 24000;
-        if ("§2Day".equalsIgnoreCase(timeString)) {
-            player.getWorld().setTime(time + 24000);
+        final boolean day = "§2Day".equalsIgnoreCase(timeString);
+        if (day || "§2Night".equalsIgnoreCase(timeString)) {
+            try {
+                player.getWorld().setTime(time + (day ? 24000 : 37700));
+            } catch (final IllegalArgumentException e) {
+                // Worlds without a clock (such as the nether on Paper 26.1+) cannot have their time set
+                throw new SignException(e, "timeWorldNoClock");
+            }
             charge.charge(player);
-            Trade.log("Sign", "TimeDay", "Interact", username, null, username, charge, sign.getBlock().getLocation(), player.getMoney(), ess);
-            return true;
-        }
-        if ("§2Night".equalsIgnoreCase(timeString)) {
-            player.getWorld().setTime(time + 37700);
-            charge.charge(player);
-            Trade.log("Sign", "TimeNight", "Interact", username, null, username, charge, sign.getBlock().getLocation(), player.getMoney(), ess);
+            Trade.log("Sign", day ? "TimeDay" : "TimeNight", "Interact", username, null, username, charge, sign.getBlock().getLocation(), player.getMoney(), ess);
             return true;
         }
         throw new SignException("onlyDayNight");

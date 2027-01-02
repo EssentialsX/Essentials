@@ -97,7 +97,12 @@ public class Commandtime extends EssentialsCommand {
             if (!add) {
                 time -= time % 24000;
             }
-            world.setTime(time + (add ? 0 : 24000) + timeTick);
+            try {
+                world.setTime(time + (add ? 0 : 24000) + timeTick);
+            } catch (final IllegalArgumentException e) {
+                // Worlds without a clock (such as the nether on Paper 26.1+) cannot have their time set
+                continue;
+            }
 
             // Re-apply ptime offsets so players maintain their intended visible time
             final long newWorldTime = world.getTime();
@@ -106,6 +111,10 @@ public class Commandtime extends EssentialsCommand {
             }
 
             joiner.add(world.getName());
+        }
+
+        if (joiner.length() == 0) {
+            throw new TranslatableException("timeWorldNoClock");
         }
 
         sender.sendTl(add ? "timeWorldAdd" : "timeWorldSet", DescParseTickFormat.formatTicks(timeTick), joiner.toString());
