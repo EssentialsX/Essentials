@@ -19,6 +19,7 @@ import org.jivesoftware.smack.packet.Presence;
 import org.jivesoftware.smack.util.StringUtils;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -84,17 +85,21 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
         // Normally we should log the error message
         // But we would create a loop if the connection to a log-user fails.
         if (msg.getType() != Message.Type.error && msg.getBody().length() > 0) {
+            final String address = StringUtils.parseBareAddress(msg.getFrom());
+            if (address == null || !address.equalsIgnoreCase(StringUtils.parseBareAddress(chat.getParticipant()))) {
+                return;
+            }
             final String message = msg.getBody();
             switch (message.charAt(0)) {
                 case '@':
-                    sendPrivateMessage(chat, message);
+                    sendPrivateMessage(chat, address, message);
                     break;
                 case '/':
-                    sendCommand(chat, message);
+                    sendCommand(address, message);
                     break;
                 default:
-                    final IUser sender = parent.getUserByAddress(StringUtils.parseBareAddress(chat.getParticipant()));
-                    parent.broadcastMessage(sender, "=" + sender.getBase().getDisplayName() + ": " + message, StringUtils.parseBareAddress(chat.getParticipant()));
+                    final IUser sender = parent.getUserByAddress(address);
+                    parent.broadcastMessage(sender, "=" + sender.getBase().getDisplayName() + ": " + message, address);
                     break;
             }
         }
@@ -306,10 +311,19 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
         }
     }
 
-    private void sendPrivateMessage(final Chat chat, final String message) {
+    private void sendPrivateMessage(final Chat chat, final String address, final String message) {
+        final IUser sender = parent.getUserByAddress(address);
+        if (sender == null) {
+            return;
+        }
         final String[] parts = message.split(" ", 2);
         if (parts.length == 2) {
-            final List<Player> matches = parent.getServer().matchPlayer(parts[0].substring(1));
+            final List<Player> matches = new ArrayList<>();
+            for (final Player p : parent.getServer().matchPlayer(parts[0].substring(1))) {
+                if (!parent.getEss().getUser(p).isHidden()) {
+                    matches.add(p);
+                }
+            }
 
             if (matches.isEmpty()) {
                 try {
@@ -318,16 +332,17 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
                     logger.log(Level.WARNING, "Failed to send xmpp message.", ex);
                 }
             } else {
-                final String from = "[" + parent.getUserByAddress(StringUtils.parseBareAddress(chat.getParticipant())) + ">";
+                final String from = "[" + sender + ">";
+                final String text = FormatUtil.stripFormat(message).replaceAll("\\R", " ");
                 for (final Player p : matches) {
-                    p.sendMessage(from + p.getDisplayName() + "]  " + message);
+                    p.sendMessage(from + p.getDisplayName() + "]  " + text);
                 }
             }
         }
     }
 
-    private void sendCommand(final Chat chat, final String message) {
-        if (config.getList("op-users", String.class).contains(StringUtils.parseBareAddress(chat.getParticipant()))) {
+    private void sendCommand(final String address, final String message) {
+        if (config.getList("op-users", String.class).contains(address)) {
             parent.getServer().getScheduler().runTask(parent, () -> {
                 try {
                     parent.getServer().dispatchCommand(Console.getInstance().getCommandSender(), message.substring(1));
